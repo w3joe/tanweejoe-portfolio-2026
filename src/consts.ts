@@ -3,7 +3,7 @@ import type { IconMap, SocialLink, Site } from '@/types'
 export const SITE: Site = {
   title: 'Tan Wee Joe',
   description:
-    'AI Research Engineer: mechanistic interpretability, world models, multi-agent coordination, and human-aligned AGI.',
+    'Software engineer at Refractal and penultimate-year Computer Science student at UCL. AI security, agent systems, and infrastructure that is not allowed to fail.',
   href: 'https://tanweejoe.com',
   author: 'Tan Wee Joe',
   locale: 'en-US',
@@ -15,10 +15,6 @@ export const NAV_LINKS: SocialLink[] = [
   {
     href: '/blog',
     label: 'blog',
-  },
-  {
-    href: '/about',
-    label: 'about',
   },
 ]
 

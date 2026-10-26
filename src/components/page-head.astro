@@ -19,7 +19,7 @@ const {
   title = SITE.title,
   description = SITE.description,
   titleIsComplete = false,
-  image = '/W3Joe.svg',
+  image = '/og.png',
   noindex = false,
   structuredData = false,
 } = Astro.props
@@ -45,6 +45,25 @@ const websiteSchemas = structuredData
         '@id': `${SITE.href}#person`,
         name: SITE.author,
         url: SITE.href,
+        image: absoluteUrl(Astro.site, '/avatar.jpg'),
+        jobTitle: 'Software Engineer',
+        worksFor: {
+          '@type': 'Organization',
+          name: 'Refractal',
+          url: 'https://refractal-ai.com',
+        },
+        alumniOf: {
+          '@type': 'CollegeOrUniversity',
+          name: 'University College London',
+          url: 'https://www.ucl.ac.uk',
+        },
+        knowsAbout: [
+          'AI security',
+          'Agent systems',
+          'Site reliability engineering',
+          'Machine learning',
+          'Full-stack engineering',
+        ],
         sameAs: profileSameAs(),
       },
     ]

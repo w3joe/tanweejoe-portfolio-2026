@@ -1,8 +1,15 @@
 ---
+// IBM Plex: one superfamily for the whole site. Subsetted by unicode-range, so
+// only the latin files are fetched.
+import '@fontsource-variable/ibm-plex-sans/wght.css'
+import '@fontsource/ibm-plex-mono/latin-400.css'
+import '@fontsource/ibm-plex-mono/latin-500.css'
+
 import '@/styles/global.css'
 import '@/styles/typography.css'
 
 import Footer from '@/components/footer.astro'
+import FooterMark from '@/components/footer-mark.astro'
 import Head from '@/components/head.astro'
 import Header from '@/components/header.astro'
 import { SITE } from '@/consts'
@@ -10,34 +17,125 @@ import { cn } from '@/lib/utils'
 
 interface Props {
   class?: string
+  /** Homepage uses the narrow single-column layout and skips the site header. */
+  home?: boolean
+  /**
+   * Stagger the direct children of <main> on entry. On by default for the
+   * homepage and any list page; off for post bodies, where the content is one
+   * long article rather than a set of sections.
+   */
+  stagger?: boolean
 }
 
-const { class: className } = Astro.props
+const { class: className, home = false, stagger = home } = Astro.props
 ---
 
 <!doctype html>
 <html
-  class="bg-background text-foreground scheme-light-dark"
+  class="bg-background text-foreground antialiased scheme-dark"
   lang={SITE.locale}
+  data-theme="dark"
 >
   <Head>
+    {
+      /* Set before first paint so the reveal's hidden state only ever applies
+        when the script that clears it is actually able to run. */
+    }
+    <script is:inline>
+      document.documentElement.classList.add('js')
+    </script>
     <slot name="head" />
   </Head>
   <body class="flex h-fit min-h-screen flex-col overflow-x-hidden font-sans">
-    <header class="sticky top-0 z-50 divide-y backdrop-blur-sm xl:divide-none">
-      <Header />
-      <slot name="subposts-navigation" />
-      <slot name="table-of-contents" />
-    </header>
+    {
+      !home && (
+        <header class="sticky top-0 z-50 divide-y backdrop-blur-sm xl:divide-none">
+          <Header />
+          <slot name="table-of-contents" />
+        </header>
+      )
+    }
     <main
       transition:animate="fade"
+      data-stagger={stagger ? '' : undefined}
       class={cn(
-        'w-full mx-auto flex grow flex-col gap-y-6 px-4 pt-10',
+        'mx-auto flex w-full grow flex-col px-4',
+        home ? 'max-w-2xl gap-14 pt-20 sm:pt-28' : 'max-w-2xl gap-y-10 pt-12',
         className,
       )}
     >
       <slot />
     </main>
-    <Footer />
+    {
+      home ? (
+        <footer class="mx-auto mt-24 mb-16 w-full max-w-2xl px-4">
+          <div class="flex items-center gap-3">
+            <FooterMark />
+            <p class="text-muted-foreground text-sm">
+              &copy; {new Date().getFullYear()} Tan Wee Joe
+            </p>
+          </div>
+        </footer>
+      ) : (
+        <Footer />
+      )
+    }
+
+    <script>
+      const REVEAL_STEP = 200
+
+      function setupReveal() {
+        const root = document.querySelector<HTMLElement>('main[data-stagger]')
+        if (!root) return
+
+        const sections = Array.from(root.children) as HTMLElement[]
+        if (!sections.length) return
+
+        const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+
+        if (reduced || !('IntersectionObserver' in window)) {
+          sections.forEach((el) => {
+            el.classList.add('is-revealed', 'is-settled')
+          })
+          return
+        }
+
+        const observer = new IntersectionObserver(
+          (entries) => {
+            // Everything above the fold lands in one callback, so indexing the
+            // batch gives the initial load its cascade; later sections arrive
+            // alone and reveal immediately.
+            let i = 0
+            for (const entry of entries) {
+              if (!entry.isIntersecting) continue
+              const el = entry.target as HTMLElement
+              const delay = i++ * REVEAL_STEP
+              el.style.transitionDelay = `${delay}ms`
+              el.classList.add('is-revealed')
+              observer.unobserve(el)
+
+              // A lingering blur(0) keeps the element on its own composited
+              // layer and can leave text subtly soft; drop the filter once the
+              // transition has finished.
+              el.addEventListener(
+                'transitionend',
+                (event) => {
+                  if ((event as TransitionEvent).propertyName !== 'opacity')
+                    return
+                  el.style.transitionDelay = ''
+                  el.classList.add('is-settled')
+                },
+                { once: true },
+              )
+            }
+          },
+          { rootMargin: '0px 0px -10% 0px', threshold: 0.05 },
+        )
+
+        sections.forEach((el) => observer.observe(el))
+      }
+
+      document.addEventListener('astro:page-load', setupReveal)
+    </script>
   </body>
 </html>

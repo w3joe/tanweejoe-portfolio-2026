@@ -5,6 +5,7 @@ tags:
   - TypeScript
   - Data visualisation
   - APIs
+cover: '/covers/gendash.svg'
 link: 'https://github.com/w3joe/Gendash'
 startDate: '2024-05-01'
 ---

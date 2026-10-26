@@ -1,0 +1,100 @@
+---
+import { Icon } from 'astro-icon/components'
+
+const socials = [
+  {
+    href: 'https://github.com/w3joe',
+    label: 'w3joe',
+    title: 'GitHub',
+    icon: 'simple-icons:github',
+    external: true,
+  },
+  {
+    href: 'https://www.linkedin.com/in/tanweejoe',
+    label: 'in/tanweejoe',
+    title: 'LinkedIn',
+    icon: 'simple-icons:linkedin',
+    external: true,
+  },
+  {
+    href: 'mailto:tanweejoe@gmail.com',
+    label: 'tanweejoe@gmail.com',
+    title: 'Email',
+    icon: 'simple-icons:gmail',
+    external: false,
+  },
+  {
+    href: 'https://huggingface.co/w3joe',
+    label: 'w3joe',
+    title: 'Hugging Face',
+    icon: 'simple-icons:huggingface',
+    external: true,
+  },
+  {
+    href: 'https://scholar.google.com/citations?user=VRQuj7sAAAAJ&hl=en',
+    label: 'tanweejoe',
+    title: 'Google Scholar',
+    icon: 'simple-icons:googlescholar',
+    external: true,
+  },
+]
+---
+
+<section aria-label="Introduction" class="flex flex-col gap-7">
+  <div class="flex items-start gap-5">
+    <img
+      src="/avatar.jpg"
+      alt=""
+      width="336"
+      height="336"
+      class="ring-border mt-1.5 size-16 shrink-0 rounded-full object-cover ring-1 sm:size-20"
+    />
+    <div class="min-w-0">
+      <h1 class="text-4xl leading-[1.05] font-bold tracking-tight sm:text-5xl">
+        Tan Wee Joe
+      </h1>
+    </div>
+  </div>
+
+  <p class="text-muted-foreground text-[1.0625rem] leading-relaxed text-pretty">
+    Penultimate-year Computer Science student at{' '}
+    <a
+      href="https://www.ucl.ac.uk"
+      class="text-foreground hover:text-accent link-draw pb-0.5 transition-colors"
+      target="_blank"
+      rel="noopener noreferrer">University College London</a
+    >
+    and software engineer at{' '}
+    <a
+      href="https://refractal-ai.com"
+      class="text-foreground hover:text-accent link-draw pb-0.5 transition-colors"
+      target="_blank"
+      rel="noopener noreferrer">Refractal</a
+    >, an AI security startup. Before that I ran Brigade command systems for the
+    Singapore Army &mdash; the same problem I work on now, one layer down:
+    systems that are not allowed to fail.
+  </p>
+
+  <ul class="flex flex-wrap items-center gap-x-5 gap-y-2.5 font-mono text-xs">
+    {
+      socials.map((item) => (
+        <li>
+          <a
+            href={item.href}
+            title={item.title}
+            class="text-muted-foreground hover:text-accent inline-flex items-center gap-1.5 transition-colors"
+            target={item.external ? '_blank' : undefined}
+            rel={item.external ? 'noopener noreferrer' : undefined}
+          >
+            <Icon
+              name={item.icon}
+              class="size-3.5 shrink-0"
+              aria-hidden="true"
+            />
+            <span>{item.label}</span>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</section>

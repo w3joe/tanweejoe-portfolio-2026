@@ -4,11 +4,26 @@
 
 @theme inline {
   --font-sans:
-    Geist, ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji',
-    'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+    'IBM Plex Sans Variable', 'Plex Sans Fallback', ui-sans-serif, system-ui,
+    sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
+    'Noto Color Emoji';
   --font-mono:
-    Geist Mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
-    'Liberation Mono', 'Courier New', monospace;
+    'IBM Plex Mono', 'Plex Mono Fallback', ui-monospace, SFMono-Regular, Menlo,
+    Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+
+  /* Motion system.
+     Two curves on purpose: expo-out stays snappy for anything responding to a
+     pointer, while the gentler cubic suits the longer entrance — expo over a
+     long duration lurches, then appears to hang. */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out-soft: cubic-bezier(0.33, 1, 0.68, 1);
+  --dur-micro: 260ms;
+  --dur-disclosure: 650ms;
+  --dur-enter: 1400ms;
+
+  /* Defocus depth. Content resolves out of blur as it settles. */
+  --blur-enter: 8px;
+  --blur-disclosure: 5px;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -23,49 +38,62 @@
   --color-destructive-foreground: var(--destructive-foreground);
 
   --color-border: var(--border);
+  --color-input: var(--input);
   --color-ring: var(--ring);
+
+  --color-accent: var(--accent);
+  --color-accent-dim: var(--accent-dim);
+}
+
+/**
+ * Metric-matched fallbacks. Both Plex faces measure upm 1000 / asc 1025 /
+ * desc -275 / xHeight 516 (read straight off the shipped font binaries), so the
+ * fallback occupies near-identical space and the swap doesn't reflow the page
+ * mid-entrance-animation.
+ */
+@font-face {
+  font-family: 'Plex Sans Fallback';
+  src: local('Arial');
+  size-adjust: 99.51%;
+  ascent-override: 103.01%;
+  descent-override: 27.64%;
+  line-gap-override: 0%;
 }
 
 @font-face {
-  font-family: 'Geist';
-  src: url('/fonts/GeistVF.woff2') format('woff2-variations');
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Geist Mono';
-  src: url('/fonts/GeistMonoVF.woff2') format('woff2-variations');
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
+  font-family: 'Plex Mono Fallback';
+  src: local('Courier New');
+  size-adjust: 122.03%;
+  ascent-override: 84%;
+  descent-override: 22.54%;
+  line-gap-override: 0%;
 }
 
 :root {
-  /* slate-50 bg, slate-900 fg — light grey with subtle blue tint */
-  --background: oklch(0.984 0.003 247.858);
-  --foreground: oklch(0.208 0.042 265.755);
-  --primary: oklch(0.208 0.042 265.755);
-  --primary-foreground: oklch(0.984 0.003 247.858);
-  --muted: oklch(0.968 0.007 247.896);
-  --muted-foreground: oklch(0.554 0.046 257.417);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.929 0.013 255.508);
-  --ring: oklch(0.704 0.04 256.788);
-}
+  /* Lets the disclosure rows interpolate height from 0 to auto. */
+  interpolate-size: allow-keywords;
 
-[data-theme='dark'] {
-  /* slate-900 bg, slate-100 fg — dark grey with subtle blue tint */
-  --background: oklch(0.208 0.042 265.755);
-  --foreground: oklch(0.968 0.007 247.896);
-  --primary: oklch(0.968 0.007 247.896);
-  --primary-foreground: oklch(0.208 0.042 265.755);
-  --muted: oklch(0.279 0.041 260.031);
-  --muted-foreground: oklch(0.704 0.04 256.788);
+  /* Near-black neutral surface, near-white ink. Everything else derives from
+     these two via alpha, so there is exactly one pair of colours to tune. */
+  --background: #121314;
+  --foreground: #fafbfc;
+
+  --primary: var(--foreground);
+  --primary-foreground: var(--background);
+
+  --muted: oklch(from var(--foreground) l c h / 0.06);
+  --muted-foreground: oklch(from var(--foreground) l c h / 0.6);
+  --border: oklch(from var(--foreground) l c h / 0.15);
+  --input: oklch(from var(--foreground) l c h / 0.1);
+  --ring: oklch(from var(--accent) l c h / 0.55);
+
+  /* Signal green — the healthy-state colour of every monitoring tool, which is
+     the right note for this page. Reserved for things that carry state: the
+     expand affordance, links, tags, focus. */
+  --accent: oklch(0.8 0.145 152);
+  --accent-dim: oklch(from var(--accent) l c h / 0.55);
+
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(0.372 0.044 257.287 / 60%);
-  --ring: oklch(0.554 0.046 257.417);
 }
 
 @layer base {
@@ -104,7 +132,7 @@
   @keyframes page-fade-in {
     from {
       opacity: 0;
-      translate: 0 6px;
+      translate: 0 10px;
     }
     to {
       opacity: 1;
@@ -122,47 +150,97 @@
   }
 
   [data-astro-transition-scope] {
-    animation: page-fade-in 180ms ease-out both;
+    animation: page-fade-in 600ms var(--ease-out-soft) both;
   }
 
   [data-astro-transition-scope][data-astro-transition-fallback='old'] {
-    animation: page-fade-out 90ms ease-in both;
+    animation: page-fade-out 220ms ease-in both;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /**
+   * Section reveal.
+   *
+   * Gated on .js (set in <head> before first paint) so that if the script never
+   * runs, every section renders plainly instead of staying invisible forever.
+   *
+   * Targeted structurally rather than through a JS-applied attribute: keying
+   * off an attribute that script adds later means the browser paints the
+   * section visible first and only then hides it — a flash of the finished
+   * state before the animation has begun.
+   */
+  .js main[data-stagger] > * {
+    opacity: 0;
+    transform: translateY(12px);
+    filter: blur(var(--blur-enter));
+  }
+
+  .js main[data-stagger] > *.is-revealed {
+    opacity: 1;
+    transform: none;
+    /* Resolves ahead of the travel, so the section is legible while it is
+       still settling rather than sharpening after it has stopped. */
+    filter: blur(0);
+    transition:
+      opacity var(--dur-enter) var(--ease-out-soft),
+      transform var(--dur-enter) var(--ease-out-soft),
+      filter calc(var(--dur-enter) * 0.7) var(--ease-out-soft);
+  }
+
+  /* Drop the composited layer once the section has arrived. */
+  .js main[data-stagger] > *.is-settled {
+    filter: none;
+  }
+
+  /**
+   * Disclosure expand/collapse. Needs interpolate-size (set on :root) to
+   * animate to auto. Browsers without ::details-content simply snap, which is
+   * the behaviour they had anyway.
+   */
+  details::details-content {
+    block-size: 0;
+    overflow: hidden;
+    opacity: 0;
+    filter: blur(var(--blur-disclosure));
+    transition:
+      block-size var(--dur-disclosure) var(--ease-out-soft),
+      opacity calc(var(--dur-disclosure) - 180ms) ease,
+      filter calc(var(--dur-disclosure) - 180ms) var(--ease-out-soft),
+      content-visibility var(--dur-disclosure) allow-discrete;
+  }
+
+  details[open]::details-content {
+    block-size: auto;
+    opacity: 1;
+    filter: blur(0);
   }
 }
 
 @layer utilities {
-  .glass {
-    background: oklch(from var(--background) l c h / 0.6);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border-color: oklch(from var(--border) l c h / 0.5);
-    box-shadow:
-      0 1px 3px oklch(0 0 0 / 0.06),
-      0 4px 16px oklch(0 0 0 / 0.04);
-    transition:
-      background 300ms ease,
-      box-shadow 300ms ease;
+  /** Underline that draws in from the left rather than just changing colour. */
+  .link-draw {
+    background-image: linear-gradient(currentColor, currentColor);
+    background-repeat: no-repeat;
+    background-position: 0 100%;
+    background-size: 0% 1px;
+    transition: background-size var(--dur-micro) var(--ease-out-expo);
   }
 
-  [data-theme='dark'] .glass {
-    background: oklch(from var(--background) l c h / 0.55);
-    border-color: oklch(1 0 0 / 0.08);
-    box-shadow:
-      0 1px 3px oklch(0 0 0 / 0.3),
-      0 4px 16px oklch(0 0 0 / 0.2);
+  .link-draw:hover,
+  .link-draw:focus-visible {
+    background-size: 100% 1px;
   }
 
-  .glass:hover {
-    background: oklch(from var(--background) l c h / 0.82);
-    box-shadow:
-      0 2px 8px oklch(0 0 0 / 0.08),
-      0 8px 24px oklch(0 0 0 / 0.06);
+  @media (prefers-reduced-motion: reduce) {
+    .link-draw {
+      transition: none;
+    }
   }
 
-  [data-theme='dark'] .glass:hover {
-    background: oklch(from var(--background) l c h / 0.78);
-    box-shadow:
-      0 2px 8px oklch(0 0 0 / 0.4),
-      0 8px 24px oklch(0 0 0 / 0.3);
+  /** Fades a truncated list into the background, under a "view all" link. */
+  .fade-out-list {
+    mask-image: linear-gradient(to bottom, #000 55%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent 100%);
   }
 }

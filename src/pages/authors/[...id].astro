@@ -1,10 +1,11 @@
 ---
 import AuthorCard from '@/components/author-card.astro'
-import BlogCard from '@/components/blog-card.astro'
 import Breadcrumbs from '@/components/breadcrumbs.astro'
+import EntryRow from '@/components/entry-row.astro'
 import PageHead from '@/components/page-head.astro'
 import Layout from '@/layouts/layout.astro'
 import { getAllAuthors, getPostsByAuthor } from '@/lib/data-utils'
+import { formatEntryDate } from '@/lib/utils'
 
 export async function getStaticPaths() {
   const authors = await getAllAuthors()
@@ -18,7 +19,7 @@ const { author } = Astro.props
 const authorPosts = await getPostsByAuthor(author.id)
 ---
 
-<Layout class="max-w-3xl">
+<Layout>
   <PageHead
     slot="head"
     title={`${author.data.name} (Author)`}
@@ -36,7 +37,9 @@ const authorPosts = await getPostsByAuthor(author.id)
     <AuthorCard author={author} />
   </section>
   <section class="flex flex-col gap-y-4">
-    <h2 class="text-2xl font-medium">Posts by {author.data.name}</h2>
+    <h2 class="text-xl font-bold tracking-tight">
+      Posts by {author.data.name}
+    </h2>
     {
       authorPosts.length > 0 ? (
         <ul class="flex flex-col gap-4">
@@ -44,7 +47,12 @@ const authorPosts = await getPostsByAuthor(author.id)
             .filter((post) => !post.data.draft)
             .map((post) => (
               <li>
-                <BlogCard entry={post} />
+                <EntryRow
+                  href={`/blog/${post.id}`}
+                  title={post.data.title}
+                  description={post.data.description}
+                  meta={formatEntryDate(post.data.date)}
+                />
               </li>
             ))}
         </ul>

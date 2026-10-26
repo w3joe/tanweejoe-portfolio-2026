@@ -5,6 +5,7 @@ tags:
   - TypeScript
   - Agents
   - Product
+cover: '/covers/treeminspls.svg'
 link: 'https://github.com/w3joe/treeminspls'
 startDate: '2025-04-01'
 ---

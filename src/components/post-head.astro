@@ -20,7 +20,7 @@ const author =
     : SITE.author
 
 const canonical = canonicalHref(Astro.site, Astro.url.pathname)
-const defaultOg = '/W3Joe.svg'
+const defaultOg = '/og.png'
 const rawImg = post.data.image?.src
 const ogImage = rawImg
   ? rawImg.startsWith('http')

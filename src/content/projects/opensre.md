@@ -6,6 +6,7 @@ tags:
   - AI Agents
   - Observability
   - SRE
+image: './opensre.png'
 link: 'https://github.com/Tracer-Cloud/opensre'
 startDate: '2026-04-15'
 ---

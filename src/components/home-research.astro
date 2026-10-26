@@ -1,0 +1,50 @@
+---
+import DisclosureRow from '@/components/disclosure-row.astro'
+import SectionHeading from '@/components/section-heading.astro'
+import { formatEntryDate } from '@/lib/utils'
+import type { CollectionEntry } from 'astro:content'
+
+interface Props {
+  publications: CollectionEntry<'publications'>[]
+}
+
+const { publications } = Astro.props
+---
+
+{
+  publications.length > 0 && (
+    <section aria-labelledby="research-heading" class="flex flex-col gap-5">
+      <SectionHeading id="research-heading" title="Research" />
+
+      <ul class="flex flex-col">
+        {publications.map((publication) => (
+          <li>
+            <DisclosureRow>
+              <Fragment slot="summary">
+                <span class="min-w-0 flex-1 font-semibold text-pretty">
+                  {publication.data.title}
+                </span>
+                <span class="text-muted-foreground mt-0.5 shrink-0 font-mono text-xs whitespace-nowrap tabular-nums">
+                  {formatEntryDate(publication.data.date)}
+                </span>
+              </Fragment>
+
+              <div class="text-muted-foreground space-y-2.5 text-sm leading-relaxed">
+                <p>{publication.data.authors.join(', ')}</p>
+                <p>{publication.data.abstract}</p>
+                <a
+                  href={publication.data.link}
+                  class="text-foreground hover:text-accent link-draw inline-block pb-0.5 transition-colors"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Read the paper
+                </a>
+              </div>
+            </DisclosureRow>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}

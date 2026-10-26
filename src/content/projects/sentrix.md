@@ -6,6 +6,7 @@ tags:
   - LLM
   - Security
   - Observability
+cover: '/covers/sentrix.svg'
 link: 'https://github.com/w3joe/sentrix'
 startDate: '2026-01-15'
 ---

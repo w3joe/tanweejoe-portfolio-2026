@@ -1,10 +1,12 @@
 ---
-import BlogCard from '@/components/blog-card.astro'
+import EntryRow from '@/components/entry-row.astro'
 import PageHead from '@/components/page-head.astro'
+import SectionHeading from '@/components/section-heading.astro'
 import PaginationComponent from '@/components/ui/pagination'
 import { SITE } from '@/consts'
 import Layout from '@/layouts/layout.astro'
 import { getAllPosts, groupPostsByYear } from '@/lib/data-utils'
+import { formatEntryDate } from '@/lib/utils'
 import type { PaginateFunction } from 'astro'
 
 export async function getStaticPaths({
@@ -22,29 +24,48 @@ const postsByYear = groupPostsByYear(page.data)
 const years = Object.keys(postsByYear).sort((a, b) => parseInt(b) - parseInt(a))
 ---
 
-<Layout class="max-w-3xl">
-  <PageHead slot="head" title="Blog" />
-  <div class="flex min-h-[calc(100vh-18rem)] flex-col gap-y-8">
-    {
-      years.map((year) => (
-        <section class="flex flex-col gap-y-4">
-          <div class="font-medium">{year}</div>
-          <ul class="flex flex-col gap-4">
-            {postsByYear[year].map((post) => (
-              <li>
-                <BlogCard entry={post} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))
-    }
-  </div>
-
-  <PaginationComponent
-    currentPage={page.currentPage}
-    totalPages={page.lastPage}
-    baseUrl="/blog/"
-    client:load
+<Layout>
+  <PageHead
+    slot="head"
+    title="Writing"
+    description="Notes on AI security, agent systems and infrastructure, by Tan Wee Joe."
   />
+
+  <header>
+    <h1 class="text-3xl font-bold tracking-tight">Writing</h1>
+    <p class="text-muted-foreground mt-2 leading-relaxed text-pretty">
+      Notes on what I'm building and what broke along the way.
+    </p>
+  </header>
+
+  {
+    years.map((year) => (
+      <section aria-labelledby={`year-${year}`} class="flex flex-col gap-5">
+        <SectionHeading id={`year-${year}`} title={year} />
+        <ul class="flex flex-col">
+          {postsByYear[year].map((post) => (
+            <li>
+              <EntryRow
+                href={`/blog/${post.id}`}
+                title={post.data.title}
+                description={post.data.description}
+                meta={formatEntryDate(post.data.date)}
+              />
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))
+  }
+
+  {
+    page.lastPage > 1 && (
+      <PaginationComponent
+        currentPage={page.currentPage}
+        totalPages={page.lastPage}
+        baseUrl="/blog/"
+        client:load
+      />
+    )
+  }
 </Layout>

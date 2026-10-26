@@ -41,6 +41,8 @@ const projects = defineCollection({
       description: z.string(),
       tags: z.array(z.string()),
       image: image().optional(),
+      /** Path to a generated vector cover under /public/covers. */
+      cover: z.string().optional(),
       link: z.url(),
       startDate: z.coerce.date().optional(),
       endDate: z.coerce.date().optional(),
@@ -48,7 +50,10 @@ const projects = defineCollection({
 })
 
 const publications = defineCollection({
-  loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/publications' }),
+  loader: glob({
+    pattern: '**/*.{md,mdx}',
+    base: './src/content/publications',
+  }),
   schema: z.object({
     title: z.string(),
     authors: z.array(z.string()),

@@ -1,9 +1,10 @@
 ---
-import BlogCard from '@/components/blog-card.astro'
 import Breadcrumbs from '@/components/breadcrumbs.astro'
+import EntryRow from '@/components/entry-row.astro'
 import PageHead from '@/components/page-head.astro'
 import Layout from '@/layouts/layout.astro'
 import { getAllTags, getPostsByTag } from '@/lib/data-utils'
+import { formatEntryDate } from '@/lib/utils'
 
 export async function getStaticPaths() {
   const tagMap = await getAllTags()
@@ -26,7 +27,7 @@ export async function getStaticPaths() {
 const { tag, posts } = Astro.props
 ---
 
-<Layout class="max-w-3xl">
+<Layout>
   <PageHead
     slot="head"
     title={`Posts tagged with "${tag}"`}
@@ -40,11 +41,25 @@ const { tag, posts } = Astro.props
     ]}
   />
 
-  <ul class="flex flex-col gap-y-4">
+  <header>
+    <h1 class="text-3xl font-bold tracking-tight">
+      <span class="text-accent-dim select-none">#</span>{tag}
+    </h1>
+    <p class="text-muted-foreground mt-2 font-mono text-xs">
+      {posts.length} post{posts.length === 1 ? '' : 's'}
+    </p>
+  </header>
+
+  <ul class="flex flex-col">
     {
       posts.map((post) => (
         <li>
-          <BlogCard entry={post} />
+          <EntryRow
+            href={`/blog/${post.id}`}
+            title={post.data.title}
+            description={post.data.description}
+            meta={formatEntryDate(post.data.date)}
+          />
         </li>
       ))
     }

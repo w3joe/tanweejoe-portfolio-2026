@@ -4,7 +4,9 @@ import { SOCIAL_LINKS } from '@/consts'
 export function canonicalHref(site: URL | undefined, pathname: string): string {
   if (site) {
     const path =
-      pathname.endsWith('/') && pathname !== '/' ? pathname.slice(0, -1) : pathname
+      pathname.endsWith('/') && pathname !== '/'
+        ? pathname.slice(0, -1)
+        : pathname
     return new URL(path || '/', site).href
   }
   return pathname || '/'

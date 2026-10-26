@@ -6,6 +6,7 @@ tags:
   - LLM
   - Embeddings
   - Research
+cover: '/covers/onflow.svg'
 link: 'https://github.com/Onflow-AI/OpenFlo'
 startDate: '2025-10-01'
 ---

@@ -1,0 +1,62 @@
+---
+import { Image } from 'astro:assets'
+import type { CollectionEntry } from 'astro:content'
+
+interface Props {
+  project: CollectionEntry<'projects'>
+}
+
+const { project } = Astro.props
+const { name, description, image, cover, link } = project.data
+---
+
+<a
+  href={link}
+  class="group/card border-border hover:border-accent/40 flex h-full flex-col gap-3 rounded-2xl border p-3 transition-colors duration-[var(--dur-micro)]"
+  target="_blank"
+  rel="noopener noreferrer"
+  data-posthog-project-name={name}
+  data-posthog-project-link={link}
+>
+  {/* Clipping frame so the thumbnail can ease up without escaping the card. */}
+  <div class="w-full overflow-hidden rounded-xl">
+    {
+      image ? (
+        <Image
+          src={image}
+          alt=""
+          widths={[400, 800]}
+          sizes="(min-width: 640px) 20rem, 100vw"
+          class="aspect-video w-full object-cover transition-transform duration-[calc(var(--dur-micro)*3)] ease-[var(--ease-out-soft)] group-hover/card:scale-[1.03] motion-reduce:transform-none"
+        />
+      ) : cover ? (
+        /* Generated vector cover — passed through, not optimised. */
+        <img
+          src={cover}
+          alt=""
+          loading="lazy"
+          width="1200"
+          height="675"
+          class="aspect-video w-full object-cover transition-transform duration-[calc(var(--dur-micro)*3)] ease-[var(--ease-out-soft)] group-hover/card:scale-[1.03] motion-reduce:transform-none"
+        />
+      ) : (
+        /* Last resort if an entry has neither. */
+        <div
+          class="bg-muted ring-border flex aspect-video w-full items-center justify-center px-4 ring-1 ring-inset"
+          aria-hidden="true"
+        >
+          <span class="text-muted-foreground/70 text-center font-mono text-sm text-balance">
+            {name}
+          </span>
+        </div>
+      )
+    }
+  </div>
+
+  <div class="flex flex-col gap-1 px-1 pb-1">
+    <h3 class="leading-snug font-semibold text-balance">{name}</h3>
+    <p class="text-muted-foreground line-clamp-2 text-sm leading-relaxed">
+      {description}
+    </p>
+  </div>
+</a>

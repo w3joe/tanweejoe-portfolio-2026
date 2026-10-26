@@ -1,0 +1,26 @@
+---
+/**
+ * Console-style section marker: a bracketed mono label with a hairline running
+ * out to the margin. Deliberately quiet — hierarchy on this page comes from the
+ * name at the top and from the rows themselves, not from shouting headings.
+ */
+interface Props {
+  /** Anchor target for the section's aria-labelledby. */
+  id: string
+  title: string
+}
+
+const { id, title } = Astro.props
+---
+
+<div class="flex items-center gap-3">
+  <h2
+    id={id}
+    class="text-muted-foreground shrink-0 font-mono text-xs tracking-[0.14em] lowercase"
+  >
+    <span class="text-accent-dim select-none">[</span>{title}<span
+      class="text-accent-dim select-none">]</span
+    >
+  </h2>
+  <span class="bg-border h-px flex-1" aria-hidden="true"></span>
+</div>

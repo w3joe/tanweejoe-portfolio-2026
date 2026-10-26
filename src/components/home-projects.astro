@@ -1,0 +1,82 @@
+---
+import HomeProjectTile from '@/components/home-project-tile.astro'
+import SectionHeading from '@/components/section-heading.astro'
+import type { CollectionEntry } from 'astro:content'
+
+interface Props {
+  projects: CollectionEntry<'projects'>[]
+}
+
+const { projects } = Astro.props
+
+/** Show a restrained first screenful; the rest is one click away, in place. */
+const VISIBLE = 4
+const featured = projects.slice(0, VISIBLE)
+const rest = projects.slice(VISIBLE)
+---
+
+<section aria-labelledby="projects-heading" class="flex flex-col gap-5">
+  <SectionHeading id="projects-heading" title="Projects" />
+
+  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+    {featured.map((project) => <HomeProjectTile project={project} />)}
+  </div>
+
+  {
+    rest.length > 0 && (
+      <details class="group/all">
+        <summary class="focus-visible:ring-ring focus-visible:ring-offset-background text-muted-foreground hover:text-accent mx-auto flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-md px-2 py-1 text-sm underline-offset-4 transition-colors outline-none hover:underline focus-visible:ring-2 focus-visible:ring-offset-2">
+          <span class="group-open/all:hidden">view all projects</span>
+          <span class="hidden group-open/all:inline">show fewer</span>
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="size-4 transition-transform duration-[var(--dur-micro)] group-open/all:rotate-180 motion-reduce:transition-none"
+            aria-hidden="true"
+          >
+            <path d="M12 5v14" />
+            <path d="m19 12-7 7-7-7" />
+          </svg>
+        </summary>
+
+        <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {rest.map((project) => (
+            <HomeProjectTile project={project} />
+          ))}
+        </div>
+      </details>
+    )
+  }
+</section>
+
+<style>
+  summary::-webkit-details-marker {
+    display: none;
+  }
+</style>
+
+<script>
+  function setupProjectCards() {
+    document
+      .querySelectorAll<HTMLAnchorElement>('a[data-posthog-project-name]')
+      .forEach((card) => {
+        card.removeEventListener('click', (card as any).__posthogClick)
+        ;(card as any).__posthogClick = () => {
+          window.posthog?.capture('project_link_clicked', {
+            project_name: card.dataset.posthogProjectName,
+            project_link: card.dataset.posthogProjectLink,
+          })
+        }
+        card.addEventListener('click', (card as any).__posthogClick)
+      })
+  }
+
+  document.addEventListener('astro:page-load', setupProjectCards)
+</script>

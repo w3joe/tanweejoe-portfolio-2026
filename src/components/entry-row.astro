@@ -1,0 +1,48 @@
+---
+/**
+ * The site's one list row: title on the left, mono metadata pinned to a fixed
+ * right-hand column, optional description beneath. Every list on the site — the
+ * homepage writing section, the blog index, tag pages, author pages — renders
+ * through this, which is what keeps them a single design rather than four.
+ */
+interface Props {
+  href: string
+  title: string
+  /** Mono, right-aligned. Usually a date. */
+  meta?: string
+  description?: string
+  external?: boolean
+}
+
+const { href, title, meta, description, external = false } = Astro.props
+---
+
+<a
+  href={href}
+  class="focus-visible:ring-ring focus-visible:ring-offset-background group/row flex items-start gap-4 rounded-md py-3 outline-none focus-visible:ring-2 focus-visible:ring-offset-4"
+  target={external ? '_blank' : undefined}
+  rel={external ? 'noopener noreferrer' : undefined}
+>
+  <span class="flex min-w-0 flex-1 flex-col gap-1">
+    <span
+      class="group-hover/row:decoration-accent leading-snug font-semibold text-pretty underline decoration-transparent underline-offset-4 transition-colors duration-[var(--dur-micro)]"
+    >
+      {title}
+    </span>
+    {
+      description && (
+        <span class="text-muted-foreground line-clamp-2 text-sm leading-relaxed">
+          {description}
+        </span>
+      )
+    }
+  </span>
+
+  {
+    meta && (
+      <span class="text-muted-foreground mt-0.5 shrink-0 font-mono text-xs whitespace-nowrap tabular-nums">
+        {meta}
+      </span>
+    )
+  }
+</a>

@@ -5,6 +5,7 @@ tags:
   - Python
   - Hackathon
   - AI
+cover: '/covers/hackoholics-bh25.svg'
 link: 'https://github.com/w3joe/Hackoholics-BH25'
 startDate: '2025-06-01'
 ---

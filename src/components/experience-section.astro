@@ -1,126 +1,165 @@
 ---
+import DisclosureRow from '@/components/disclosure-row.astro'
+import SectionHeading from '@/components/section-heading.astro'
 import { EXPERIENCE } from '@/data/experience'
+import { formatTenure } from '@/lib/format-tenure'
+import { Icon } from 'astro-icon/components'
+
+const LOGOS: Record<
+  string,
+  { src: string; cover?: boolean; tile?: 'light' | 'dark' }
+> = {
+  /** Flat-white mark — needs a dark tile to be visible at all. */
+  Refractal: { src: '/logos/refractal.svg', tile: 'dark' },
+  OpenSRE: { src: '/logos/opensre.png', cover: true },
+  /** Official white-on-dark mark from pixelprostudios.sg, unmodified. */
+  'PixelPro Studios': { src: '/logos/pixelpro.svg', tile: 'dark' },
+  'Singapore Army': { src: '/logos/army.png' },
+  'Government Technology Agency (GovTech)': { src: '/logos/govtech.png' },
+  'Centre for Strategic Infocomm Technologies (CSIT)': {
+    src: '/logos/csit.png',
+  },
+}
+
+/**
+ * Bundled at build time via @iconify-json — no CDN hop per chip. Brands devicon
+ * doesn't carry fall back to a lucide glyph so no chip renders bare.
+ */
+const SKILL_ICONS: Record<string, string> = {
+  Python: 'devicon:python',
+  React: 'devicon:react',
+  JavaScript: 'devicon:javascript',
+  TypeScript: 'devicon:typescript',
+  Java: 'devicon:java',
+  'Spring Boot': 'devicon:spring',
+  MongoDB: 'devicon:mongodb',
+  Docker: 'devicon:docker',
+  PowerShell: 'devicon:powershell',
+  'Windows Server': 'devicon:windows11',
+  LangGraph: 'lucide:workflow',
+  'Machine Learning': 'lucide:brain-circuit',
+  ETL: 'lucide:arrow-left-right',
+  Nutanix: 'lucide:server',
+  ServiceNow: 'lucide:clipboard-list',
+}
 ---
 
-<section class="flex flex-col gap-y-6" aria-labelledby="experience-heading">
-  <h2 id="experience-heading" class="text-2xl font-medium">Experience</h2>
-  <div class="relative" data-experience-track>
-    <div
-      class="bg-border pointer-events-none absolute top-0 bottom-0 left-0 w-px"
-      aria-hidden="true"
-    >
-    </div>
-    <div
-      class="experience-line-fill bg-foreground pointer-events-none absolute top-0 left-0 max-h-full w-0.5 rounded-full"
-      style="height: 0%;"
-      aria-hidden="true"
-      data-experience-line-fill
-    >
-    </div>
-    <ol class="relative z-[1] flex flex-col gap-0">
-      {
-        EXPERIENCE.map((job) => (
-          <li
-            class="group experience-item relative pb-12 pl-8 last:pb-0"
-            data-experience-item
-          >
-            <span
-              class="experience-dot bg-background border-border group-hover:border-foreground absolute top-7 -left-[5px] z-[2] size-2.5 rounded-full border-2 transition-colors sm:top-8"
-              aria-hidden="true"
-            />
+<section aria-labelledby="experience-heading" class="flex flex-col gap-5">
+  <SectionHeading id="experience-heading" title="Experience" />
 
-            <div class="glass experience-card rounded-xl border p-6 sm:p-8">
-              <div class="mb-5 flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
-                <div>
-                  <h3 class="text-lg leading-snug font-semibold">
+  <ul class="flex flex-col">
+    {
+      EXPERIENCE.map((job, index) => {
+        const logo = LOGOS[job.organization]
+        const tenure = formatTenure(job.start, job.end)
+        return (
+          <li>
+            <DisclosureRow open={index === 0}>
+              <Fragment slot="summary">
+                <span
+                  class:list={[
+                    'ring-border flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md ring-1',
+                    logo?.tile === 'dark' ? 'bg-[#0B0B0C]' : 'bg-white',
+                    logo?.cover ? 'p-0' : 'p-1.5',
+                  ]}
+                  aria-hidden="true"
+                >
+                  {logo ? (
+                    <img
+                      src={logo.src}
+                      alt=""
+                      loading="lazy"
+                      class:list={[
+                        'max-h-full max-w-full',
+                        logo.cover
+                          ? 'size-full object-cover'
+                          : 'object-contain',
+                      ]}
+                    />
+                  ) : (
+                    <span class="text-background text-sm font-semibold">
+                      {job.organization.slice(0, 2)}
+                    </span>
+                  )}
+                </span>
+
+                <span class="flex min-w-0 flex-1 flex-col">
+                  <span class="leading-snug font-semibold">
                     {job.organization}
-                  </h3>
-                  <p class="text-muted-foreground text-sm">
+                  </span>
+                  <span class="text-muted-foreground text-sm leading-snug">
                     {job.title}
                     {job.location ? ` · ${job.location}` : ''}
-                  </p>
-                </div>
-              </div>
-              <ul class="text-muted-foreground space-y-3 text-sm">
-                {job.bullets.map((b) => (
-                  <li class="flex gap-3">
-                    <span class="text-foreground/30 mt-1 shrink-0 text-xs">
-                      ▸
-                    </span>
-                    <span>{b}</span>
-                  </li>
+                  </span>
+                </span>
+
+                {/* Ledger column: every row's dates land on the same axis. */}
+                <span class="mt-0.5 shrink-0 text-right font-mono text-xs leading-snug tabular-nums">
+                  <span class="text-muted-foreground block whitespace-nowrap">
+                    {tenure.range}
+                  </span>
+                  <span class="text-muted-foreground/50 group-hover:text-muted-foreground mt-0.5 block whitespace-nowrap transition-colors duration-[var(--dur-micro)]">
+                    {tenure.duration}
+                  </span>
+                </span>
+              </Fragment>
+
+              <ul class="text-muted-foreground marker:text-foreground/25 list-disc space-y-2.5 text-sm leading-relaxed">
+                {job.bullets.map((bullet) => (
+                  <li class="ps-1">{bullet}</li>
                 ))}
               </ul>
-            </div>
+
+              {/* Kept out of the <summary> so the row toggle stays the only
+                  interactive target there. */}
+              {job.url && (
+                <a
+                  href={job.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="text-muted-foreground hover:text-accent mt-3 inline-flex items-center gap-1.5 font-mono text-xs underline-offset-4 transition-colors hover:underline"
+                >
+                  {job.url.replace(/^https?:\/\//, '')}
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    class="size-3 shrink-0"
+                    aria-hidden="true"
+                  >
+                    <path d="M7 17 17 7" />
+                    <path d="M7 7h10v10" />
+                  </svg>
+                </a>
+              )}
+
+              {job.skills.length > 0 && (
+                <ul
+                  class="mt-4 flex flex-wrap gap-2"
+                  aria-label={`Skills used at ${job.organization}`}
+                >
+                  {job.skills.map((skill) => (
+                    <li class="border-border text-muted-foreground inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 font-mono text-xs">
+                      {SKILL_ICONS[skill] && (
+                        <Icon
+                          name={SKILL_ICONS[skill]}
+                          class="size-3.5 shrink-0"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span>{skill}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </DisclosureRow>
           </li>
-        ))
-      }
-    </ol>
-  </div>
+        )
+      })
+    }
+  </ul>
 </section>
-
-<script>
-  import { mountExperienceTimeline } from '@/lib/experience-timeline'
-
-  let cleanup = () => {}
-  function run() {
-    cleanup()
-    const next = mountExperienceTimeline()
-    cleanup = next ?? (() => {})
-  }
-
-  run()
-  document.addEventListener('astro:page-load', run)
-</script>
-
-<style>
-  /* Hover: stronger glass — blur, frost, edge light */
-  .glass.experience-card {
-    transition:
-      background 280ms ease,
-      border-color 280ms ease,
-      box-shadow 280ms ease,
-      backdrop-filter 320ms ease,
-      -webkit-backdrop-filter 320ms ease;
-  }
-
-  .glass.experience-card:hover {
-    backdrop-filter: blur(22px) saturate(1.25);
-    -webkit-backdrop-filter: blur(22px) saturate(1.25);
-    background: oklch(from var(--background) l c h / 0.48);
-    border-color: color-mix(in oklch, var(--foreground) 14%, var(--border));
-    box-shadow:
-      0 0 0 1px oklch(from var(--foreground) l c h / 0.07),
-      0 4px 12px oklch(0 0 0 / 0.06),
-      0 18px 48px oklch(0 0 0 / 0.1),
-      inset 0 1px 0 oklch(1 0 0 / 0.22);
-  }
-
-  [data-theme='dark'] .glass.experience-card:hover {
-    background: oklch(from var(--background) l c h / 0.4);
-    border-color: color-mix(in oklch, var(--foreground) 20%, var(--border));
-    box-shadow:
-      0 0 0 1px oklch(1 0 0 / 0.12),
-      0 8px 24px oklch(0 0 0 / 0.35),
-      0 24px 56px oklch(0 0 0 / 0.25),
-      inset 0 1px 0 oklch(1 0 0 / 0.1);
-  }
-
-  .experience-item.is-active .experience-dot {
-    border-color: var(--foreground);
-  }
-
-  .experience-item.is-active .experience-card {
-    border-color: color-mix(in oklch, var(--foreground) 22%, var(--border));
-    box-shadow:
-      0 2px 8px oklch(0 0 0 / 0.08),
-      0 8px 24px oklch(0 0 0 / 0.06);
-  }
-
-  [data-theme='dark'] .experience-item.is-active .experience-card {
-    border-color: color-mix(in oklch, var(--foreground) 18%, var(--border));
-    box-shadow:
-      0 2px 8px oklch(0 0 0 / 0.35),
-      0 8px 24px oklch(0 0 0 / 0.25);
-  }
-</style>

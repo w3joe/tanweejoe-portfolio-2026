@@ -14,7 +14,7 @@
   // IMPORTANT: Guard against multiple initializations during view transitions
   // Without this guard, ClientRouter's soft navigation can re-execute the inline script
   // during page transitions, causing a stack overflow error.
-  if (!window.__posthog_initialized) {
+  if (apiKey && apiHost && !window.__posthog_initialized) {
     window.__posthog_initialized = true
     !(function (t, e) {
       var o, n, p, r

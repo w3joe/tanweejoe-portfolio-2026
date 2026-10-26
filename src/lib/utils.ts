@@ -13,6 +13,17 @@ export function formatDate(date: Date) {
   }).format(date)
 }
 
+/**
+ * "Feb 26" — the short stamp used in every list row and date column, so dates
+ * read identically across the homepage, the blog and the experience ledger.
+ */
+export function formatEntryDate(date: Date) {
+  return Intl.DateTimeFormat('en-GB', {
+    month: 'short',
+    year: '2-digit',
+  }).format(date)
+}
+
 export function calculateWordCountFromHtml(
   html: string | null | undefined,
 ): number {
