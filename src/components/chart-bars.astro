@@ -1,0 +1,77 @@
+---
+/**
+ * Horizontal bar chart for blog posts. Emphasis form: the series that carries
+ * the point gets the accent, everything else recedes to gray, so the chart does
+ * not burn colour on information the bar length already shows.
+ *
+ * Every bar is direct-labelled and the surrounding post carries the full table,
+ * so no value is reachable only by hover.
+ */
+interface Bar {
+  label: string
+  value: number
+  /** Printed at the bar end. Defaults to the value. */
+  display?: string
+  /** Accent fill. Reserve it for the bar the chart is about. */
+  emphasis?: boolean
+}
+
+interface Props {
+  title: string
+  /** Units/method note under the title. */
+  caption?: string
+  bars: Bar[]
+  /** Scale ceiling. Defaults to the largest value. */
+  max?: number
+  /** Label column width in ch. */
+  labelWidth?: number
+}
+
+const { title, caption, bars, max, labelWidth = 13 } = Astro.props
+const ceiling = max ?? Math.max(...bars.map((b) => b.value))
+---
+
+<figure class="not-prose my-8">
+  <figcaption class="mb-1">
+    <span class="text-foreground block text-sm font-semibold">{title}</span>
+    {
+      caption && (
+        <span class="text-muted-foreground/70 mt-0.5 block font-mono text-xs">
+          {caption}
+        </span>
+      )
+    }
+  </figcaption>
+
+  <div class="mt-4 flex flex-col gap-2.5">
+    {
+      bars.map((bar) => (
+        <div class="flex items-center gap-3">
+          <span
+            class="text-muted-foreground shrink-0 text-right font-mono text-xs"
+            style={`width:${labelWidth}ch`}
+          >
+            {bar.label}
+          </span>
+
+          <span class="flex min-w-0 flex-1 items-center gap-2.5">
+            <span
+              class="h-2.5 rounded-r-[4px]"
+              style={`width:${Math.max((bar.value / ceiling) * 100, 0.4)}%;background:${
+                bar.emphasis ? 'var(--accent)' : 'oklch(from var(--foreground) l c h / 0.18)'
+              }`}
+            />
+            <span
+              class:list={[
+                'shrink-0 font-mono text-xs tabular-nums',
+                bar.emphasis ? 'text-foreground' : 'text-muted-foreground/70',
+              ]}
+            >
+              {bar.display ?? bar.value}
+            </span>
+          </span>
+        </div>
+      ))
+    }
+  </div>
+</figure>

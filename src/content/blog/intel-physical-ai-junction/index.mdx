@@ -1,0 +1,160 @@
+---
+title: 'A robot arm that inspects its own work, on one laptop'
+description: 'What we built for the Intel Physical AI Challenge at Junction 2026: an SO-101 arm that picks, inspects and sorts Duplo bricks end to end, with the whole stack running on a single Intel Core Ultra machine.'
+date: 2026-11-15
+image: './cover.jpg'
+tags: ['hackathon', 'robotics', 'vla']
+authors: ['tan-wee-joe']
+draft: false
+---
+
+import ChartBars from '@/components/chart-bars.astro'
+
+## The constraint that shaped everything
+
+The **[Intel Physical AI Challenge](https://shashankdurgad.github.io/dlsj/)** at Junction 2026 came with a constraint that turned out to be the whole problem: everything runs on one Intel Core Ultra laptop. No cloud inference in the control loop, no second machine to hide latency on. A vision-language-action model, an anomaly-detection ensemble and a 30 Hz servo loop, sharing one chip.
+
+Same crew as [Sentrix](/blog/sentrix-ucl-ai-build-festival) a few months earlier. What we shipped: an SO-101 arm that picks up a Duplo brick, holds it in front of an inspection camera, decides whether it is clean or marked, works out *how* it is marked, and sorts it onto the good, minor-defect or defective plate. No human in the loop.
+
+<figure>
+  <img
+    src="/media/dlsj/hero.jpg"
+    alt="The SO-101 arm holding a Duplo brick in front of the inspection camera"
+    loading="lazy"
+    width="854"
+    height="480"
+    class="w-full rounded-xl"
+  />
+  <figcaption>
+    The arm mid-cycle. <a href="https://shashankdurgad.github.io/dlsj/">The
+    project page</a> has the full run on video.
+  </figcaption>
+</figure>
+
+That is a boring-sounding task and a genuinely hard one, because it is closed-loop. The arm has to keep moving while it thinks.
+
+## Why the first version didn't work at all
+
+The stock VLA in PyTorch took **10,770 ms per action chunk**. Just under eleven seconds. The arm would move, stop, wait, move again. It technically completed the task and it was useless; you cannot call something physical AI when the physics spends 90% of its time idle.
+
+<ChartBars
+  title="Latency per action chunk"
+  caption="Same weights throughout. Only the runtime changed."
+  labelWidth={16}
+  bars={[
+    { label: 'PyTorch CPU', value: 10770, display: '10,770 ms' },
+    { label: 'OpenVINO GPU', value: 362, display: '362 ms' },
+    { label: '+ INT8 and RTC', value: 313, display: '313 ms', emphasis: true },
+  ]}
+/>
+
+Three changes got there: export to OpenVINO on the Arc GPU, INT8 quantisation, and real-time chunking. The last one mattered most, and not because of the quantisation. **Real-time chunking** means computing the next move while the arm is still executing the current one. Once planning overlaps motion instead of blocking it, the loop stops stalling, and we measured **zero stalls** in the 30 Hz control loop. Energy came down roughly 36x per chunk alongside it, which on a laptop is the difference between a demo and a thermal problem.
+
+Then the three compute units split the work: the Arc GPU runs the VLA policy at 313 ms per chunk, the NPU runs the vision ensemble at **6 ms per frame**, and the CPU keeps the servo loop and sorting rules. Nothing fights for the same silicon.
+
+## Post-training in three stages
+
+The policy is a fine-tuned MolmoAct2. We collected **1,106 teleop episodes**, about 2.2 hours at 30 fps, deliberately ranging from slow careful demonstrations to fast sloppy ones.
+
+<figure>
+  <img
+    src="/media/dlsj/teleop.jpg"
+    alt="Overhead camera frames across many teleop episodes"
+    loading="lazy"
+    class="w-full rounded-xl"
+  />
+  <figcaption>Overhead camera across the teleop campaign.</figcaption>
+</figure>
+
+Raw teleop data is mostly dead time: repositioning, hesitation, the operator thinking. So episodes were ranked by a trained **progress critic** used as a self-supervised reward model, which weights action chunks by value and drops the dead air. You get a smaller, denser dataset that is worth more per step than the full pile.
+
+**LoRA supervised fine-tuning.** 409 demos, three stages, 4x B300, 8k steps. Of 5,442M parameters, 781M train: LoRA on the LLM and vision encoder attention and MLP, full training on the connector and action expert, everything else frozen. Action error against human demos went from **8.3° to 2.8°**, about 3x more accurate.
+
+**Residual RL in a digital twin.** A small network learns bounded corrections on top of the frozen policy, trained with DICE-RL in simulation. Bounded is the operative word; the residual can nudge the base policy, not override it.
+
+**Weight-space programming.** A closed-form edit of the action head with no gradient training at all, which took **24% off wrist error**. Same family of idea as the [weight surgery I had been doing on language models](/blog/qwen3-8b-abliterated): if you understand the structure, you can sometimes just *edit* it rather than training against it.
+
+## The twin was the real work
+
+A digital twin is only worth having if it predicts reality, and most do not. Ours started out replaying **20%** of real demonstrations successfully. By the end it was at **89%**.
+
+<video
+  src="/media/dlsj/sim_replay.mp4"
+  poster="/media/dlsj/sim_replay.jpg"
+  autoplay
+  muted
+  loop
+  playsinline
+  preload="none"
+  width="1280"
+  height="640"
+  class="w-full rounded-xl"
+  aria-label="A recorded teleop demo and the Isaac twin replaying the same joint commands"
+></video>
+
+Everything in between was calibration, and this is where most of the hackathon actually went:
+
+- **Cameras.** Wrist mount fitted from real frames. The inspection camera calibrated with a ChArUco board displayed on a laptop screen. The overhead camera pose fitted to the arm's own silhouette, then checked at table level against 262 real grasps, giving 0.4 cm of systematic bias.
+- **Joints.** Offsets refitted from camera views across 44 episodes until URDF forward kinematics matched Isaac to **0.45 mm**.
+- **Servo dynamics.** Response rate and delay fitted to 249 real command windows.
+- **Mechanical play.** Backlash, hold band, sag and encoder quantisation identified from over a thousand holds per joint across 450 episodes. This is the unglamorous stuff that makes sim-to-real fail silently.
+- **Contact.** The UMI-style fin-ray TPU fingers modelled as four independently hinged slices with fitted stiffness, giving a held-gripper reading of 5.7 in sim against 5.65 real. Brick geometry came straight from LDraw CAD.
+
+<figure>
+  <img
+    src="/media/dlsj/render_finray_closeup_grasp.jpg"
+    alt="Rendered fin-ray fingers closing on a Duplo brick in the twin"
+    loading="lazy"
+    class="w-full rounded-xl"
+  />
+  <figcaption>Fin-ray fingers in the twin, modelled as four hinged slices.</figcaption>
+</figure>
+
+Open-loop replay of 60 held-out human demos lifts 89% of bricks. That number is what let us train the residual policy in sim and trust it on the real arm.
+
+<figure>
+  <img
+    src="/media/dlsj/dr_montage.jpg"
+    alt="Fifteen domain-randomised renders of the top camera view"
+    loading="lazy"
+    class="w-full rounded-xl"
+  />
+  <figcaption>Randomised cameras, friction, mass and joints across the twin.</figcaption>
+</figure>
+
+## Inspection by committee
+
+A single anomaly detector on a hackathon-sized dataset will be confidently wrong, so inspection is a mixture of experts with a gate:
+
+1. A **YOLO detector** crops the held brick out of the inspection frame.
+2. **Anomalib PatchCore** answers *is it marked?*
+3. A **YOLO classifier** independently calls normal or marked.
+4. A **confidence gate**: if the experts disagree or neither is sure, the arm **spins the brick and re-inspects**.
+
+That last step is the one I like. The cheapest fix for an uncertain classifier is not a better classifier, it is another look from a different angle, and we had a robot arm right there, already holding the thing.
+
+<ChartBars
+  title="Inspection accuracy, individual experts against the ensemble"
+  caption="Roughly 200 labelled images per class. Ensemble measured on a 129-image test set."
+  labelWidth={16}
+  max={100}
+  bars={[
+    { label: 'YOLO box mAP', value: 77.2, display: '77.2%' },
+    { label: 'defect classifier', value: 88, display: '88%' },
+    { label: 'gated ensemble', value: 92, display: '92%', emphasis: true },
+  ]}
+/>
+
+The gate buys most of the gap between any single expert and the committee.
+
+## What I'd take forward
+
+Three things.
+
+**Latency is a capability, not a polish item.** Nothing about the policy changed between 10.8 s and 313 ms. The same weights went from a system that could not close the loop to one that could. We nearly spent that time on model quality instead, and it would have been the wrong call.
+
+**Calibrate before you simulate.** The jump from 20% to 89% replay fidelity came entirely from measuring the real robot, its backlash, servo delay and finger compliance, not from a better physics engine. A twin you have not fitted to hardware is a video game.
+
+**Let the robot resolve its own uncertainty.** Spin-and-re-inspect cost almost nothing and did more for accuracy than another model would have.
+
+Code at **[github.com/shashankdurgad/dlsj](https://github.com/shashankdurgad/dlsj)** (MIT), with the teleop datasets, fine-tuned policy and twin checkpoints [on Hugging Face](https://huggingface.co/collections/akoniti/so-101-duplo-inspection-data-vla-digital-twin-6af9610802014765d70d3423), data under CC BY 4.0 and model Apache-2.0. Built with Physical AI Studio, LeRobot, Anomalib, OpenVINO and Isaac, trained on Modal, sponsored by Intel Robotics.

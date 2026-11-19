@@ -1,0 +1,128 @@
+---
+/**
+ * Paired-delta plot: a point estimate with a 95% confidence interval per row,
+ * against a zero reference line. The job is polarity (above or below baseline),
+ * so intervals crossing zero are drawn in the neutral ink and only intervals
+ * clear of zero take the accent.
+ */
+interface Delta {
+  label: string
+  value: number
+  low: number
+  high: number
+}
+
+interface Props {
+  title: string
+  caption?: string
+  deltas: Delta[]
+  /** Axis bounds. Defaults to the data extent, padded. */
+  min?: number
+  max?: number
+  unit?: string
+  labelWidth?: number
+}
+
+const {
+  title,
+  caption,
+  deltas,
+  min,
+  max,
+  unit = ' pp',
+  labelWidth = 13,
+} = Astro.props
+
+const lo = min ?? Math.min(...deltas.map((d) => d.low)) - 2
+const hi = max ?? Math.max(...deltas.map((d) => d.high)) + 2
+const pos = (v: number) => ((v - lo) / (hi - lo)) * 100
+
+const ticks = [lo, 0, hi]
+const fmt = (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(2)}`
+---
+
+<figure class="not-prose my-8">
+  <figcaption class="mb-1">
+    <span class="text-foreground block text-sm font-semibold">{title}</span>
+    {
+      caption && (
+        <span class="text-muted-foreground/70 mt-0.5 block font-mono text-xs">
+          {caption}
+        </span>
+      )
+    }
+  </figcaption>
+
+  <div class="mt-4 flex flex-col gap-3">
+    {
+      deltas.map((d) => {
+        /* Crossing zero means the difference is not resolved at this sample
+           size, so it stays neutral rather than claiming a win. */
+        const clearsZero = d.low > 0 || d.high < 0
+        return (
+          <div class="flex items-center gap-3">
+            <span
+              class="text-muted-foreground shrink-0 text-right font-mono text-xs"
+              style={`width:${labelWidth}ch`}
+            >
+              {d.label}
+            </span>
+
+            <span class="relative h-5 min-w-0 flex-1">
+              {/* zero reference */}
+              <span
+                class="bg-border absolute top-0 bottom-0 w-px"
+                style={`left:${pos(0)}%`}
+              />
+              {/* confidence interval */}
+              <span
+                class="absolute top-1/2 h-px -translate-y-1/2"
+                style={`left:${pos(d.low)}%;width:${pos(d.high) - pos(d.low)}%;background:${
+                  clearsZero
+                    ? 'var(--accent)'
+                    : 'oklch(from var(--foreground) l c h / 0.3)'
+                }`}
+              />
+              {/* point estimate */}
+              <span
+                class="absolute top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full"
+                style={`left:${pos(d.value)}%;background:${
+                  clearsZero
+                    ? 'var(--accent)'
+                    : 'oklch(from var(--foreground) l c h / 0.55)'
+                }`}
+              />
+            </span>
+
+            <span
+              class:list={[
+                'w-[7ch] shrink-0 text-right font-mono text-xs tabular-nums',
+                clearsZero ? 'text-foreground' : 'text-muted-foreground/70',
+              ]}
+            >
+              {fmt(d.value)}
+            </span>
+          </div>
+        )
+      })
+    }
+  </div>
+
+  {/* axis */}
+  <div class="mt-1 flex items-center gap-3">
+    <span class="shrink-0" style={`width:${labelWidth}ch`} />
+    <span class="relative h-4 min-w-0 flex-1">
+      {
+        ticks.map((t) => (
+          <span
+            class="text-muted-foreground/50 absolute font-mono text-[10px] tabular-nums"
+            style={`left:${pos(t)}%;transform:translateX(-50%)`}
+          >
+            {t === 0 ? '0' : `${fmt(t)}${unit}`}
+          </span>
+        ))
+      }
+    </span>
+    <span class="w-[7ch] shrink-0" />
+  </div>
+</figure>

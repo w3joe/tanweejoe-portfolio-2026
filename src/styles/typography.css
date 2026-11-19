@@ -30,7 +30,19 @@
     @apply text-foreground text-base leading-7;
 
     :where(p):not(:where(.not-prose, .not-prose *)) {
-      @apply text-foreground/80 my-5;
+      @apply text-foreground/80 my-5 text-justify;
+      hyphens: auto;
+      -webkit-hyphens: auto;
+      text-wrap: auto;
+    }
+
+    /* Justification needs a full line to work with; on narrow screens it
+       produces large gaps, so fall back to ragged-right. */
+    @media (width < 40rem) {
+      :where(p):not(:where(.not-prose, .not-prose *)) {
+        @apply text-left;
+        hyphens: manual;
+      }
     }
 
     :where(h1, h2, h3, h4, h5, h6):not(:where(.not-prose, .not-prose *)) {

@@ -50,7 +50,7 @@ const combinedReadingTime =
 const tocSections = await getTOCSections(currentPostId)
 ---
 
-<Layout class="max-w-3xl" stagger={false}>
+<Layout class="max-w-none" stagger={false}>
   <PostHead slot="head" post={post} />
   {
     headings?.length > 0 &&
