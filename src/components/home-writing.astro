@@ -2,7 +2,8 @@
 import EntryRow from '@/components/entry-row.astro'
 import SectionHeading from '@/components/section-heading.astro'
 import { buttonVariants } from '@/components/ui/button'
-import { formatEntryDate } from '@/lib/utils'
+import { cn, formatEntryDate } from '@/lib/utils'
+import { Icon } from 'astro-icon/components'
 import type { CollectionEntry } from 'astro:content'
 
 interface Props {
@@ -38,15 +39,19 @@ const olderPosts = posts.slice(initialPostCount)
       </ul>
 
       {olderPosts.length > 0 && (
-        <details class="group/more">
+        <details class="group/more" data-more-posts>
           <summary
-            class:list={[
-              buttonVariants({ variant: 'outline' }),
-              'cursor-pointer list-none [&::-webkit-details-marker]:hidden',
-            ]}
+            class={cn(
+              buttonVariants({ variant: 'outline', size: 'lg' }),
+              'hover:border-accent/40 bg-muted/30 mx-auto flex w-fit min-w-36 cursor-pointer list-none rounded-full group-open/more:hidden [&::-webkit-details-marker]:hidden',
+            )}
           >
-            <span class="group-open/more:hidden">View more</span>
-            <span class="hidden group-open/more:inline">View fewer</span>
+            View more
+            <Icon
+              name="lucide:chevron-down"
+              class="text-muted-foreground size-4"
+              aria-hidden="true"
+            />
           </summary>
           <ul class="mt-3 flex flex-col">
             {olderPosts.map((post) => (
@@ -65,3 +70,20 @@ const olderPosts = posts.slice(initialPostCount)
     </section>
   )
 }
+
+<script>
+  document.addEventListener(
+    'toggle',
+    (event) => {
+      const details = event.target
+      if (
+        details instanceof HTMLDetailsElement &&
+        details.open &&
+        details.hasAttribute('data-more-posts')
+      ) {
+        details.querySelector('a')?.focus({ preventScroll: true })
+      }
+    },
+    true,
+  )
+</script>
