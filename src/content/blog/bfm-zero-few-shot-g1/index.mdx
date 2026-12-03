@@ -1,0 +1,255 @@
+---
+title: 'Teaching a robot brain new tricks in a few tries'
+description: 'I took a pretrained humanoid controller, BFM-Zero, found two jobs it was bad at, and measured how many practice attempts it needs to get good at them without retraining it.'
+date: 2026-12-03
+image: './cover.jpg'
+tags: ['robotics', 'reinforcement-learning', 'simulation']
+authors: ['tan-wee-joe']
+draft: false
+---
+
+import ChartBars from '@/components/chart-bars.astro'
+import ChartCompare from '@/components/chart-compare.astro'
+
+<figure>
+  <video
+    src="/media/bfm-zero/warehouse_crowd.mp4"
+    poster="/media/bfm-zero/warehouse_crowd_poster.jpg"
+    autoplay
+    muted
+    loop
+    playsinline
+    preload="none"
+    width="1280"
+    height="720"
+    class="w-full rounded-xl"
+    aria-label="Forty simulated Unitree G1 humanoid robots dancing, walking, crouching and spinning in a warehouse"
+  ></video>
+  <figcaption>40 simulated Unitree G1 robots, all driven by the same frozen controller, each given a different prompt. Rendered in NVIDIA Isaac Sim.</figcaption>
+</figure>
+
+I'm new to behaviour foundation models, so this post explains what I tried in plain words, plus what surprised me. The short version: a pretrained humanoid controller scored **145 out of 500** on "walk forward at 1 m/s" on its first try. Without changing any of its weights, and only by searching over its prompt for about **128 practice runs**, the same controller reached **486 out of 500**. After that it stopped improving.
+
+Everything ran in simulation on one desktop machine, an NVIDIA DGX Spark. Nothing ran on a physical robot.
+
+## What is a behaviour foundation model?
+
+Most robot controllers are trained for one job: walk forward, or pick up a cup. A **behaviour foundation model** (BFM) is trained differently. It practises lots of movements without being told what the "right" job is, and ends up as one controller that knows a huge range of moves.
+
+To use it, you give it a **prompt**. In the model I used, the prompt is a list of 256 numbers, written `z`. I think of `z` as a mixing desk with 256 sliders: each setting of the sliders makes the robot do something different, whether that's walking, crouching, spinning or dancing.
+
+The clever part is that you can describe a task as a score, such as "get points for moving forward at 1 m/s", and the model works out a good slider setting by itself, with no extra training. This is called **zero-shot**: it tries the task with zero practice.
+
+I used [BFM-Zero](https://lecar-lab.github.io/BFM-Zero/), a public model from CMU's LeCAR Lab and Meta that controls a Unitree G1, a 1.3 m tall humanoid with 29 motors. [BFM-Zero paper](https://arxiv.org/abs/2511.04131) · [Checkpoint on Hugging Face](https://huggingface.co/LeCAR-Lab/BFM-Zero)
+
+## The first guess isn't always good
+
+Zero-shot is a best guess, and some guesses are much better than others. I tried eight tasks and compared the zero-shot score with the best score I could find by testing 128 random slider settings nearby. Each score is the reward the robot collects over a 10-second attempt, out of a maximum of 500.
+
+<ChartCompare
+  title="How much room for improvement does each task have?"
+  caption="Score per 10-second attempt, out of 500. Seed 0, each scored on 16 held-out runs."
+  labelWidth={22}
+  max={500}
+  series={[{ name: 'Zero-shot guess' }, { name: 'Best of 128 nearby settings', emphasis: true }]}
+  rows={[
+    { label: 'Sparse crouch-walk', values: [126, 239] },
+    { label: 'Fast walk (1 m/s)', values: [145, 237] },
+    { label: 'Fast spin', values: [304, 358] },
+    { label: 'Deep crouch', values: [222, 258] },
+    { label: 'Crouch-walk', values: [312, 360] },
+    { label: 'Sit on ground', values: [176, 196] },
+    { label: 'Walk with hands up', values: [462, 468] },
+    { label: 'Sparse sit on ground', values: [0, 0], display: ['never scored', 'never scored'] },
+  ]}
+/>
+
+Two tasks had the most room to improve, so I picked them for the main experiment:
+
+- **Fast walk**: walk forward at 1 m/s. Zero-shot scored 145.
+- **Sparse crouch-walk**: walk forward at 0.7 m/s while crouching low. "Sparse" means the robot only earns a point when it is doing *both* things well enough, so most attempts earn almost nothing. Zero-shot scored 126.
+
+The robot never managed the sparse version of "sit on the ground" at all, so the search had nothing to build on there.
+
+## Tuning the sliders, not the brain
+
+I kept the controller completely frozen and only changed `z`. Each attempt is one 10-second run in the simulator, and I counted every one, because on a real robot every attempt costs time and wear.
+
+I compared two simple ways of searching:
+
+1. **Random search.** Try 16 random tweaks of the zero-shot sliders, keep the best, repeat. It never learns where the good settings are.
+2. **CEM** (the cross-entropy method). Try 16 tweaks, keep the best 4, then aim the next 16 tries around those 4, and repeat. It gradually homes in on what works.
+
+I gave each method budgets from 16 up to 256 attempts and repeated everything five times with different random seeds, to check the results weren't luck. The best sliders at each budget were then scored on 16 fresh runs that didn't count towards the budget.
+
+## Results
+
+<ChartCompare
+  title="Fast walk (1 m/s): score after each practice budget"
+  caption="Mean score of the best sliders found, out of 500, over 5 seeds. Zero-shot (0 tries) scored 145."
+  labelWidth={11}
+  max={500}
+  series={[{ name: 'Random search' }, { name: 'CEM', emphasis: true }]}
+  rows={[
+    { label: '16 tries', values: [223, 223] },
+    { label: '32 tries', values: [225, 273] },
+    { label: '64 tries', values: [245, 382] },
+    { label: '128 tries', values: [247, 476] },
+    { label: '256 tries', values: [262, 486] },
+  ]}
+/>
+
+<ChartCompare
+  title="Sparse crouch-walk (0.7 m/s): score after each practice budget"
+  caption="Mean score of the best sliders found, out of 500, over 5 seeds. Zero-shot (0 tries) scored 128."
+  labelWidth={11}
+  max={500}
+  series={[{ name: 'Random search' }, { name: 'CEM', emphasis: true }]}
+  rows={[
+    { label: '16 tries', values: [201, 199] },
+    { label: '32 tries', values: [223, 248] },
+    { label: '64 tries', values: [229, 292] },
+    { label: '128 tries', values: [251, 366] },
+    { label: '256 tries', values: [268, 381] },
+  ]}
+/>
+
+| Task (score out of 500) | Zero-shot | CEM, 64 tries | CEM, 128 tries | CEM, 256 tries | Random, 256 tries |
+|---|---:|---:|---:|---:|---:|
+| Fast walk | 145 | 382 ± 23 | 476 ± 10 | **486 ± 1** | 262 ± 20 |
+| Sparse crouch-walk | 128 | 292 ± 23 | 366 ± 65 | **381 ± 122** | 268 ± 21 |
+
+*± is the 95% range over 5 seeds.*
+
+Three things jumped out at me:
+
+1. **CEM keeps improving and random search doesn't.** Both get the same quick win in the first 16 tries. After that, random search flattens out while CEM keeps climbing. By 128 tries CEM has closed 97% (fast walk) and 94% (crouch-walk) of the gap between zero-shot and the best score any method found.
+2. **CEM also hits a ceiling, around 128 tries.** Doubling the budget to 256 barely helped. For the fast walk that's because the robot is already close to a perfect score (486 out of 500). For the crouch-walk, the noisy sparse reward makes further gains hard to tell apart from luck.
+3. **Lucky picks are a real problem on sparse tasks.** CEM keeps whichever setting scored best in *one* try. On the sparse task, one seed kept a setting that scored 417 once but only 223 on average. That one seed is why the crouch-walk range at 256 tries is so wide.
+
+### What it looks like
+
+Same robot, same frozen controller. Left: the zero-shot sliders. Right: the sliders CEM found after 256 tries.
+
+<figure>
+  <video
+    src="/media/bfm-zero/fast_walk_sbs.mp4"
+    poster="/media/bfm-zero/fast_walk_sbs_poster.jpg"
+    autoplay
+    muted
+    loop
+    playsinline
+    preload="none"
+    width="1280"
+    height="388"
+    class="w-full rounded-xl"
+    aria-label="Side by side: zero-shot fast walk shuffles, the tuned version strides forward"
+  ></video>
+  <figcaption>Fast walk. Score 147 (left) vs 486 (right). Zero-shot shuffles; the tuned sliders stride out.</figcaption>
+</figure>
+
+<figure>
+  <video
+    src="/media/bfm-zero/crouch_walk_sbs.mp4"
+    poster="/media/bfm-zero/crouch_walk_sbs_poster.jpg"
+    autoplay
+    muted
+    loop
+    playsinline
+    preload="none"
+    width="1280"
+    height="388"
+    class="w-full rounded-xl"
+    aria-label="Side by side: zero-shot versus tuned sparse crouch-walk"
+  ></video>
+  <figcaption>Sparse crouch-walk. Score 112 (left) vs 365 (right). Both crouch; only the right one keeps moving fast enough while low.</figcaption>
+</figure>
+
+## Does it work in a different simulator?
+
+A setting that only works in one simulator is a warning sign for a real robot. So I took the sliders found in Isaac Sim and replayed them in a second simulator, MuJoCo, with random changes to friction, weights and motor strength switched on (domain randomisation, the standard trick for making simulated policies robust).
+
+<ChartCompare
+  title="Same sliders, replayed in MuJoCo with domain randomisation"
+  caption="Mean score out of 500 over 5 seeds, 4 runs each. CEM scored 486 (fast walk) and 381 (crouch-walk) in Isaac Sim."
+  labelWidth={18}
+  max={500}
+  series={[{ name: 'Zero-shot' }, { name: 'Random search' }, { name: 'CEM', emphasis: true }]}
+  rows={[
+    { label: 'Fast walk', values: [180, 289, 477] },
+    { label: 'Sparse crouch-walk', values: [15, 30, 87] },
+  ]}
+/>
+
+The fast walk transferred almost perfectly. The sparse crouch-walk lost most of its score, though CEM still beat zero-shot by about six times. That task only pays out above a sharp threshold, so a small change in how the feet grip the floor can push a good gait just under the line.
+
+## Getting it to run
+
+This took longer than the experiment itself.
+
+- **The DGX Spark uses an ARM processor.** BFM-Zero targets Isaac Sim 4.5, which only runs on regular x86 PCs, so I ported its simulator code to the newest Isaac Lab (3.0) on Isaac Sim 6.2. Some APIs moved, the order of numbers in rotations (quaternions) flipped, and the way scenes are copied works differently now.
+- **Run many robots at once.** Running all 20 searches together meant 320 robots in one simulation, with each round of attempts taking about 37 seconds. The whole experiment took about 13 minutes.
+- **Rendering needed a detour.** The in-simulation camera wouldn't show the robot, so I recorded every body part's position from the physics run and replayed it in a clean Isaac Sim scene for the videos. Nothing is re-simulated: what you see is exactly what the physics did.
+
+## Bonus: a warehouse full of robots
+
+Once the pipeline worked, I wanted to show how much one frozen controller can do. I loaded NVIDIA's sample warehouse, with pallet racks, boxes and a forklift, and simulated 40 robots at once, each with a different prompt.
+
+<ChartBars
+  title="What the 40 robots in the warehouse are doing"
+  caption="Number of robots per kind of prompt. All share the same frozen controller."
+  labelWidth={24}
+  bars={[
+    { label: 'Copying dance clips', value: 12, emphasis: true },
+    { label: 'Copying fights and jumps', value: 8 },
+    { label: 'Zero-shot: arms, spin, crouch, sit', value: 10 },
+    { label: 'Walking (sliders from above)', value: 8 },
+    { label: 'Zero-shot: slow sideways walk', value: 2 },
+  ]}
+/>
+
+The dancers and fighters follow motion-capture clips from the LAFAN1 dataset. BFM-Zero turns each frame of a clip into its own slider setting, so the robot tracks the motion one step at a time.
+
+<figure>
+  <img
+    src="/media/bfm-zero/crowd_0300.jpg"
+    alt="Robots dancing and fighting among orange pallet racks in a warehouse, with a yellow forklift in the background"
+    loading="lazy"
+    width="1600"
+    height="900"
+    class="w-full rounded-xl"
+  />
+  <figcaption>Six seconds in. Each robot was simulated in Isaac Lab and placed so that no two paths come closer than about a metre.</figcaption>
+</figure>
+
+<figure>
+  <img
+    src="/media/bfm-zero/crowd_0599.jpg"
+    alt="Robots mid-motion near the end of the clip; one robot sits on the floor near the back"
+    loading="lazy"
+    width="1600"
+    height="900"
+    class="w-full rounded-xl"
+  />
+  <figcaption>The end of the clip. The robot lying down near the back is doing "sit on ground", not falling over.</figcaption>
+</figure>
+
+One honest caveat: the robots don't actually bump into each other or the shelves. Each one is simulated on its own floor and then placed in the warehouse. Making them truly share the space is a next step.
+
+## What I learned, and what's next
+
+The big lesson for me: **a pretrained robot controller can get much better at a new job in a few hundred tries, without any retraining.** Searching for a better prompt closed almost all the gap on the two tasks I tested. That kind of search stops paying off at some point, though, and that's where the interesting research questions start.
+
+Next I want to:
+
+1. **Let the controller itself learn** a little after the prompt search plateaus, and see how many extra tries that needs.
+2. **Fix the lucky-pick problem** by re-testing the best few settings before trusting one.
+3. **Reuse a tuned prompt** as the starting point for a similar task, so each new task needs fewer tries.
+
+---
+
+### Artifacts, scope & licence notes
+
+- Scope: everything ran in simulation (Isaac Sim 6.2 with Isaac Lab 3.0, plus MuJoCo for the transfer check) on one NVIDIA DGX Spark. Nothing ran on a physical G1. Scores are the sum of BFM-Zero's task reward over a 10-second, 500-step episode (maximum 500); each point is the mean of 5 seeds, each scored on 16 held-out runs. In Isaac Sim, domain randomisation was off.
+- Model and code: [BFM-Zero](https://github.com/LeCAR-Lab/BFM-Zero) by CMU LeCAR Lab and Meta, released under CC BY-NC 4.0 (non-commercial). My experiment code and the Isaac Lab 3.0 port are not public yet.
+- Scene and motion data: the warehouse is NVIDIA's `full_warehouse` sample from the Isaac Sim asset library. Dance, fight and jump motions come from the [LAFAN1](https://github.com/ubisoft/ubisoft-laforge-animation-dataset) dataset, retargeted to the G1 by the BFM-Zero authors.
