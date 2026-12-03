@@ -12,10 +12,26 @@ import exchangeScreenshot from './exchange.png'
 import infrastructureSketch from './infrastructure-sketch.jpg'
 import organiserScreenshot from './organiser-dashboard.png'
 import replayScreenshot from './replay-wall.png'
+import saturdayTeams from './saturday-teams.webp'
+import saturdayVenue from './saturday-venue.webp'
+import saturdayWorkcell from './saturday-workcell.webp'
+import sundayRobot from './sunday-robot.webp'
 
 I was one of the organisers of Reality Check, which AI Engine hosted at Dawn Capital in London on 28 and 29 November 2026. We gave teams a simulated robot arm, a tray, and a fixture with holes and hexagonal pockets. The job was to pick up the right part and put it where it belonged. Teams could see how their code performed on a live leaderboard, and the top three qualified for a final on the physical arm.
 
 I worked on the benchmark and evaluation platform. By Friday I was also working with the real UR12e, figuring out how to record demonstrations that teams could train on the next morning.
+
+<figure>
+  <Image
+    src={saturdayVenue}
+    alt="Teams with laptops fill the room at Dawn Capital, with the robot arm near the presentation screen."
+    widths={[480, 768, 1440]}
+    sizes="(min-width: 768px) 736px, calc(100vw - 2rem)"
+    loading="lazy"
+    class="w-full rounded-xl"
+  />
+  <figcaption>Saturday at Dawn Capital.</figcaption>
+</figure>
 
 ## Before the event
 
@@ -107,6 +123,18 @@ On Friday we tested what would happen if a server or worker went down. At the ve
 
 By Saturday morning, before the hackathon started, we’d uploaded the episodes from the real UR12e. The recordings included the wrist and side cameras, joint states, and gripper commands. Teams could use them to train a policy, alongside generating their own demonstrations in the simulator. The shared data gave people a way to start with the real workcell even if they would spend most of the weekend testing in simulation. [Reality Check dataset](https://huggingface.co/datasets/w3joe/reality-check-dataset)
 
+<figure>
+  <Image
+    src={saturdayTeams}
+    alt="Participants sit along both sides of a long table working on their laptops."
+    widths={[480, 768, 1440]}
+    sizes="(min-width: 768px) 736px, calc(100vw - 2rem)"
+    loading="lazy"
+    class="w-full rounded-xl"
+  />
+  <figcaption>Teams at the shared tables on Saturday.</figcaption>
+</figure>
+
 Once the queue was open, I could see one thing I’d change about submissions. We’d asked for public GitHub repositories, which made a team’s approach visible while everyone was still competing. I’d give teams a private submission option next time so they could decide when to publish their work.
 
 ### Patching the simulator with the queue still open
@@ -119,6 +147,30 @@ The platform already had the original code revision and model snapshot for each 
 
 The real arm was our hackathon within the hackathon. While the teams worked on their policies, we kept working on the physical setup and trying different approaches in simulation to understand what the benchmark demanded. I tested vision-language-action models, which predict robot moves from images and instructions, and controllers that used classical vision and inverse kinematics to turn a target gripper pose into joint movements.
 
+<figure>
+  <Image
+    src={saturdayWorkcell}
+    alt="Three people gather around a laptop beside the robot gripper and blue fixture."
+    widths={[480, 768, 1440]}
+    sizes="(min-width: 768px) 736px, calc(100vw - 2rem)"
+    loading="lazy"
+    class="w-full rounded-xl"
+  />
+  <figcaption>Working at the robot station on Saturday.</figcaption>
+</figure>
+
 One thing that stood out in my runs was how differently the tray and the fixture behaved. A grasp could lift a bolt cleanly enough to carry it into the tray while leaving it hanging at an angle that would catch on the rim of a hole. From the perspective of a grasp detector, both attempts started with a success. From the perspective of the full task, the pose of the bolt in the gripper had already decided a lot about what would happen next. I wrote up those simulation experiments separately. [FLUX 3 Action and inverse kinematics](/blog/flux-3-action-ik-reality-check/)
+
+<figure class="mx-auto max-w-md">
+  <Image
+    src={sundayRobot}
+    alt="A speaker holds a microphone beside the UR12e, with views of the workcell on the screen behind him."
+    widths={[480, 896]}
+    sizes="(min-width: 480px) 448px, calc(100vw - 2rem)"
+    loading="lazy"
+    class="w-full rounded-xl"
+  />
+  <figcaption>At the UR12e station on Sunday.</figcaption>
+</figure>
 
 {/* Continue the event section with Sunday's account, then add the post-event section. */}
