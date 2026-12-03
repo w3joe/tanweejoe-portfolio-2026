@@ -17,7 +17,7 @@ import {
   isSubpost,
   parseAuthors,
 } from '@/lib/data-utils'
-import { formatEntryDate } from '@/lib/utils'
+import { formatDate } from '@/lib/utils'
 import { Icon } from 'astro-icon/components'
 import { Image } from 'astro:assets'
 import { render } from 'astro:content'
@@ -117,7 +117,9 @@ const tocSections = await getTOCSections(currentPostId)
               ))
           }
 
-          <span class="tabular-nums">{formatEntryDate(post.data.date)}</span>
+          <time class="tabular-nums" datetime={post.data.date.toISOString()}>
+            {formatDate(post.data.date)}
+          </time>
           <span class="text-border select-none" aria-hidden="true">/</span>
           <span>
             {postReadingTime}

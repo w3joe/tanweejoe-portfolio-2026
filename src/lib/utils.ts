@@ -10,12 +10,12 @@ export function formatDate(date: Date) {
     year: 'numeric',
     month: 'long',
     day: 'numeric',
+    timeZone: 'UTC',
   }).format(date)
 }
 
 /**
- * "Feb 26" — the short stamp used in every list row and date column, so dates
- * read identically across the homepage, the blog and the experience ledger.
+ * "Feb 26" — the short stamp used in list rows and date columns.
  */
 export function formatEntryDate(date: Date) {
   return Intl.DateTimeFormat('en-GB', {
