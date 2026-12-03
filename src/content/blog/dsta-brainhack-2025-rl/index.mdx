@@ -1,116 +1,122 @@
 ---
-title: 'Sleepless nights and stolen points: building an RL agent for DSTA Brainhack 2025'
-description: 'How Richie and I spent the final night before semifinals trial-and-erroring our way through PPO, BFS, A*, and finally PPO+LSTM to build an agent that could think.'
-date: 2025-06-01
+title: 'Reinforcement learning my way through TIL-AI at DSTA BrainHack 2025'
+description: 'How Hackoholics tackled DSTA BrainHack TIL-AI 2025, from pathfinding and feedforward PPO to experiments with memory.'
+date: 2026-12-03
 tags: ['reinforcement-learning', 'hackathon', 'machine-learning']
 authors: ['tan-wee-joe']
-draft: true
+draft: false
 ---
 
-## The competition
+import { Image } from 'astro:assets'
+import bfsRoute from './bfs-route.webp'
+import gridworldFrame from './novice-gridworld.webp'
+import teamPhoto from './hackoholics-team.webp'
+import noviceMatchPhoto from './novice-match.webp'
+import robotArenaPhoto from './robot-arena.webp'
 
-**[DSTA Brainhack 2025](https://www.dsta.gov.sg/brainhack)** is not your typical weekend hackathon. Over roughly **six weeks**, teams compete across three tracks — computer vision, automatic speech recognition, and reinforcement learning. My team was Richie, Javier, Jia Yu, and me. Javier and Jia Yu anchored the CV and ASR challenges. Richie and I owned the RL track.
+In one local replay of our BrainHack agent, the Scout spent 100 turns moving between four tiles. The map had 256. From the simulator’s overhead view, I could see open corridors and points sitting a few squares away. The Scout was working with a 7-by-5 patch around itself, and walls hid parts of even that patch. That gap between what the simulator showed me and what the policy could see drove most of our experiments.
 
-The goal of the RL challenge sounded deceptively simple: navigate a grid map, collect as many points as possible, and do not get caught by the guards. The catch — your agent can only see within a limited **viewcone**. You are always partially blind. Guards move. The map does not explain itself. And you only have however many training runs you can squeeze in before the clock runs out.
+This was DSTA BrainHack’s TIL-AI challenge in 2025. Our team, Hackoholics, qualified 13th in the Novice category and reached the semifinals. Richie and I worked on the reinforcement learning challenge. Richie also worked on speech recognition, Javier handled computer vision, and Jia Yu worked on optical character recognition. The four challenges gave us different ways to learn the same lesson about building something that could run under competition conditions. [DSTA’s 2025 fact sheet](https://www.dsta.gov.sg/docs/default-source/news-releases/brainhack-2025---fact-sheet.pdf) · [Hackoholics project repository](https://github.com/w3joe/Hackoholics-BH25)
 
-We made it to the **semifinals, finishing in the top 16** nationally. We did not make the final cut. But the journey of getting there — especially the night before submission — is the part I keep thinking about.
+<figure>
+  <Image
+    src={teamPhoto}
+    alt="Four Hackoholics teammates pose in front of a screen displaying the BrainHack logo."
+    widths={[480, 768, 1440]}
+    sizes="(min-width: 768px) 736px, calc(100vw - 2rem)"
+    loading="lazy"
+    class="w-full rounded-xl"
+  />
+  <figcaption>Hackoholics at BrainHack 2025.</figcaption>
+</figure>
 
-## Six weeks that felt like one long sprint
+## The view from inside the maze
 
-The competition gave us time, but time spent iterating on an RL agent has a way of evaporating. Every approach feels promising until it fails in a way you did not anticipate, and then you spend a day diagnosing the failure before you earn the right to try something new.
+Each round had one Scout and three Guards, with the Scout role rotating between players. The Scout earned points by exploring and reaching mission tiles. A capture could end the round, and a round could run for at most 100 turns. The next turn depended on all four players’ choices, so the board could change while the Scout was deciding where to go.
 
-Early on I worked largely independently, running experiments and reading papers between other commitments. The environment's partial observability made it immediately clear that vanilla approaches would struggle: if your agent cannot remember where it has been, it will circle back into guards it already encountered.
+The simulator sent the agent its position, direction, role, turn number, and viewcone. What mattered was the viewcone. I could look at the whole board and trace a corridor around a wall. The policy had to decide from the portion of the board in its observation. Two turns could look very similar to a feedforward policy even if one came after a long loop through the maze and the other came just after a reset. [TIL-AI simulator](https://github.com/til-ai/til-25-environment/tree/56389791f26baeeec2b82af81b445736e6b75665)
 
-What made this especially brutal was containerisation. **Docker** was our deployment target — every submission had to run cleanly inside a container, which meant environment setup, dependency pinning, and reproduction bugs were a constant tax on top of the actual research work. Getting a training loop working on your machine and then watching it silently fail inside a container at 2 a.m. is a specific kind of pain.
+<figure>
+  <Image
+    src={gridworldFrame}
+    alt="A simulator frame with a blue Scout and three red Guards in a 16-by-16 maze. Four small panels on the right show what each player can see."
+    widths={[480, 768, 1152]}
+    sizes="(min-width: 768px) 736px, calc(100vw - 2rem)"
+    loading="lazy"
+    class="w-full rounded-xl"
+  />
+  <figcaption>Turn 20 of a local replay using the four saved feedforward PPO checkpoints. The top panel on the right is the Scout’s view.</figcaption>
+</figure>
 
-## Four approaches, three dead ends
+## Learning the next move
 
-### Vanilla PPO
+Our first PPO policy flattened the observations into a single vector. Two fully connected layers fed a policy head, which produced the distribution over actions, and a value head, which estimated what the agent could earn from the current state. It was a straightforward baseline to train and replay. If the Scout needed to remember a corridor it had visited several turns ago, that history had to come from somewhere outside the network’s current input. [Feedforward PPO training code](https://github.com/w3joe/Hackoholics-BH25/blob/474d2106399b2d1d2ce8f3067afbd95eae2dc107/rl/src/train_ppo/train_ppo.py)
 
-The natural starting point. Proximal Policy Optimisation with a standard feedforward network. It trained fast, was well-understood, and failed in a very predictable way: the agent had no memory. Every timestep was evaluated in isolation. It learned to react but not to *reason*. Guards it had seen ten steps ago were invisible to it now. The performance plateau came quickly.
+When I reran the four archived checkpoints on the Novice map with seed 42, the Scout picked up seven points and reached the 100-turn limit. It spent the run in a patch of four distinct tiles after its first move. Watching that happen gave me a much better sense of the baseline than the score did. It could collect a few points without ever learning to leave that part of the board.
 
-**What it taught me:** memoryless policies are fundamentally inadequate for environments with partial observability. You are not solving the right problem.
+## Taking the shortest route
 
-### BFS
+Breadth-first search gave us a different way to look at the problem. If we supplied a known map and a destination, the algorithm could find the shortest path without training any network. The repo’s example encodes walls on tile edges. I ran it again and got a 28-move path across the Novice map. We also experimented with A*, which uses a heuristic to guide the search towards the goal. [BFS experiment](https://github.com/w3joe/Hackoholics-BH25/blob/474d2106399b2d1d2ce8f3067afbd95eae2dc107/rl/src/bfs/mesh.py)
 
-Stepping back from learned policies entirely, I tried classical pathfinding. BFS finds the shortest path to a known objective — and it did exactly that. Deterministically. Efficiently. Without any ability to adapt when a guard moved into the path it had computed.
+<figure class="mx-auto max-w-xl">
+  <Image
+    src={bfsRoute}
+    alt="A 16-by-16 maze with a marked 28-move path from the top-left corner to a goal on the right edge."
+    widths={[480, 768, 1120]}
+    sizes="(min-width: 608px) 576px, calc(100vw - 2rem)"
+    loading="lazy"
+    class="w-full rounded-xl"
+  />
+  <figcaption>The route produced by the repository’s BFS example, plotted over its known map.</figcaption>
+</figure>
 
-The issue is that BFS assumes a static world. Our world was adversarial. Guards do not care about your planned route.
+I liked knowing exactly what search was buying us. It answered which way to go once we had the walls and the goal. During play, we also had to decide which part of the maze to explore and how to react when another player appeared. A route drawn on the whole board could look tidy and still give us very little guidance on those decisions.
 
-**What it taught me:** optimal in a known world, brittle in an unknown one.
+## Giving the policy a memory
 
-### A\*
+Our recurrent PPO experiment used an LSTM with a 128-unit hidden state, followed by separate action and value heads. The state carried information from one observation to the next and was reset between episodes. We also tried recording visited tiles explicitly. That gave us two ways to handle history. The LSTM could learn what to carry forward, and a visited-tile feature could directly tell the policy which squares had already been covered. [Recurrent PPO experiment](https://github.com/w3joe/Hackoholics-BH25/blob/474d2106399b2d1d2ce8f3067afbd95eae2dc107/rl/src/train_ppo_wrapper/train_ppolstm.py)
 
-A natural upgrade from BFS — heuristic pathfinding with Manhattan distance to the goal. Better efficiency, same core problem. A* navigated more cleanly toward objectives but was just as blind to dynamic threats. You can have perfect goal-oriented movement and still walk straight into a guard.
+Memory and rewards were separate knobs. When the policy kept pacing between two squares, we could make revisiting a tile less attractive. When it found a quiet corner and sat there, we could change the incentive to explore. Our training notes describe recurrent PPO as our strongest navigation experiment. The public archive preserves several approaches, including work on demonstrations and search, and the saved weights I could replay belong to the earlier feedforward baseline. [RL experiment notes](https://github.com/w3joe/Hackoholics-BH25/tree/474d2106399b2d1d2ce8f3067afbd95eae2dc107/rl)
 
-**What it taught me:** smarter pathfinding is not a substitute for learning. The adversarial component cannot be heuristically patched around.
+## The night before the semifinals
 
-### PPO + LSTM — the one that worked
+Richie and I spent the final night before submission running variants and trying to understand why changes that looked promising locally performed inconsistently in evaluation. Docker was part of every submission. Each experiment became a loop of editing the policy, checking that it ran in the container, and seeing what it actually did in the maze. I remember caring about the movement patterns as much as the reward totals. If two variants earned similar scores, the one that spent half the round pacing outside the same room still gave us something to investigate.
 
-The breakthrough came when we paired PPO with an **LSTM layer** between the input and the policy/value heads:
+There was a version of that trade-off in the other challenges too. Jia Yu’s OCR notes record a higher text score with PaddleOCR but a better speed score with Tesseract, which is what the team chose. Javier moved from YOLOv8 in qualifiers to RT-DETRv2-M afterwards. A result in a notebook was one part of the work. We also had to get the model into a service that could respond within the competition’s constraints. [OCR experiments](https://github.com/w3joe/Hackoholics-BH25/tree/474d2106399b2d1d2ce8f3067afbd95eae2dc107/ocr) · [Vision experiments](https://github.com/w3joe/Hackoholics-BH25/tree/474d2106399b2d1d2ce8f3067afbd95eae2dc107/cv)
 
-```
-Input (Viewcone + State) → LSTM(128) → Dense(64) → Policy Head
-                                                   → Value Head
-```
+## From the simulator to the finals arena
 
-The LSTM carries a hidden state across timesteps. It gave the agent something it had never had before: **memory**. Not a map in the traditional sense, but a compressed, learned representation of what it had observed over time. Suddenly the agent could anticipate where guards might be based on where they *were*. It could remember which areas it had already swept. It could make decisions that were not purely reactive.
+The on-site rounds took place at Marina Bay Sands on 11 and 12 June. The first day gave teams time to test their containers on the venue’s machines and work on a surprise challenge that asked them to reassemble a scanned page from 15 shuffled strips. For the tournament, all of a team’s models ran together on one workstation. The Scout could trigger speech, vision, or OCR tasks as it reached mission tiles, so the other models had to be ready while the navigation policy was running. [TIL-AI organiser’s recap](https://scallion3008.github.io/til-ai-2025/) · [Competition infrastructure](https://github.com/til-ai/til-25/wiki/Infrastructure)
 
-The performance delta was immediately visible — higher points per episode, lower capture rate, more purposeful navigation patterns.
+The competition server kept track of the maze and collected the teams’ moves. Four wheeled TurtleBots acted out those moves on a grid printed on the floor, while a screen showed the same match and its leaderboard. The policies sent the same discrete actions we’d used in simulation. The organisers handled the localisation and movement of the physical robots. You could see a move appear on the screen and watch a robot cross the corresponding tile in front of you. [Qi Tianshi’s account of the arena](https://qitianshi.medium.com/i-helped-build-singapores-biggest-ai-competition-d5a01e1a6aaa)
 
-## Reward engineering: the part nobody talks about enough
+<div class="grid gap-4 sm:grid-cols-2">
+  <figure class="my-0">
+    <Image
+      src={noviceMatchPhoto}
+      alt="The Novice Match 0 screen shows the digital maze and lists Hackoholics among four competing teams."
+      widths={[480, 768, 960]}
+      sizes="(min-width: 768px) 360px, (min-width: 640px) 47vw, calc(100vw - 2rem)"
+      loading="lazy"
+      class="w-full rounded-xl"
+    />
+    <figcaption>Hackoholics on the Novice Match 0 screen.</figcaption>
+  </figure>
+  <figure class="my-0">
+    <Image
+      src={robotArenaPhoto}
+      alt="Four small wheeled robots with coloured tops sit on a large floor grid marked with black-and-white tracking tags."
+      widths={[480, 768, 960]}
+      sizes="(min-width: 768px) 360px, (min-width: 640px) 47vw, calc(100vw - 2rem)"
+      loading="lazy"
+      class="w-full rounded-xl"
+    />
+    <figcaption>The physical arena at Marina Bay Sands.</figcaption>
+  </figure>
+</div>
 
-Getting the architecture right was half the battle. The reward function was the other half, and it required the kind of obsessive iteration that only makes sense at 3 a.m.
+The opening match was interrupted by a power outage. The organisers kept the scores from the rounds that had finished and restarted the match to play out the remaining rounds. [Qi Tianshi’s competition-day recap](https://qitianshi.medium.com/i-helped-build-singapores-biggest-ai-competition-d5a01e1a6aaa)
 
-The failure modes were specific and frustrating:
+Sixteen teams in each category made it to the semifinals. Each semifinal match sent one of its four teams through to the championship round. Our run ended in the Novice semifinals. Code Breakers went on to win Novice, and Chicken Nuggets won Advanced. [TIL-AI organiser’s recap](https://scallion3008.github.io/til-ai-2025/)
 
-- The agent became **too conservative** — it found a safe corner and sat there, technically not getting caught, technically scoring nothing useful.
-- It fell into **local optima** — find one point, return to start, repeat forever.
-- **Back-and-forth oscillation** — the agent would shuffle between two tiles endlessly rather than committing to a direction.
-
-Each failure mode required a targeted intervention. The final reward structure that shipped:
-
-```python
-reward = {
-    'point_collection':       +50,   # Prioritise the actual objective
-    'step_penalty':           -0.5,  # Punish aimless wandering
-    'capture_penalty':        -200,  # Capture is catastrophic
-    'distance_to_point':      -0.2,  # Nudge agent toward objectives
-    'guard_proximity_penalty': -5,   # Discourage unnecessary risk
-    'exploration_bonus':       +2,   # Reward new tile discovery
-    'wall_collision':          -1,   # No valid reason to hit walls
-}
-```
-
-The `capture_penalty` being 4× the `point_collection` reward sounds aggressive, but anything softer and the agent treated capture as an acceptable trade-off for a scoring opportunity. It needed to genuinely fear being caught.
-
-## The night before
-
-We did not sleep before the semifinals submission.
-
-By the evening prior, the PPO+LSTM agent was trained and running — but not well enough. The submission window was a fixed deadline. Whatever we uploaded was what the judges would evaluate. Richie and I spent the entire night running variants: adjusting reward weights, tweaking LSTM hidden size, trying different training durations, and diagnosing why certain configurations that looked good in local eval performed inconsistently on the judge's environment.
-
-Docker made every iteration slower. A change to the training script meant rebuilding the container, re-running, extracting the artefact, repackaging. By 4 a.m. we had a system that worked, but "works" in RL means "performs well enough on average" — and you never fully know until the evaluation runs on their infrastructure.
-
-We submitted. We waited.
-
-## Top 16 — and what I'd do differently
-
-We made the semifinals. **Top 16 nationally** is a result I'm proud of, especially given that the RL track is the least formulaic of the three — CV and ASR have clearer solution templates; RL requires you to actually figure out the environment.
-
-We did not make the finals cut. Looking back, the things I would change:
-
-1. **Start LSTM earlier.** We spent too long trying to extract value from memoryless architectures. The moment partial observability is a constraint, memory should be the first hypothesis.
-2. **Invest in evaluation infrastructure sooner.** The Docker pain was partly because we set it up properly only late in the competition. Getting the containerised eval loop working in week one would have saved hours.
-3. **More aggressive reward shaping from day one.** The final reward function was the product of failure analysis. Running a set of deliberate ablations earlier would have surfaced the failure modes faster.
-
-## What it took
-
-Six weeks, four architectural approaches, one sleepless night, and a teammate willing to stare at loss curves alongside you until dawn.
-
-The RL challenge at Brainhack is legitimately hard. The environment is adversarial, the observability is constrained, and the evaluation is unforgiving. Getting a PPO+LSTM agent to the point where it navigates intelligently — collecting points, anticipating guards, exploring efficiently — required not just the right architecture but the right reward signal, the right training time, and the right willingness to throw away what was not working.
-
-Top 16. A result I'll keep building on.
-
-- **Source:** [github.com/w3joe/Hackoholics-BH25](https://github.com/w3joe/Hackoholics-BH25)
-- **Competition:** [DSTA Brainhack 2025](https://www.dsta.gov.sg/brainhack)
+If I did another competition like this, I’d set up the containerised evaluation loop in the first week and save a few fixed-seed replays with every run. A score tells you which experiment to look at. The replay lets you see whether your agent crossed the maze or spent the round revisiting the same four squares.
