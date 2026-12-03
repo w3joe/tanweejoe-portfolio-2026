@@ -1,0 +1,124 @@
+---
+title: 'How we got our realities checked with nuts, bolts and a robot arm'
+description: 'How we built a live robotics leaderboard for Reality Check and kept submissions moving through a Saturday simulator patch.'
+date: 2026-12-03
+tags: ['hackathon', 'robotics', 'infrastructure', 'NVIDIA', 'DellTech', 'DellPrecisionPro']
+authors: ['tan-wee-joe']
+draft: false
+---
+
+import { Image } from 'astro:assets'
+import exchangeScreenshot from './exchange.png'
+import infrastructureSketch from './infrastructure-sketch.jpg'
+import organiserScreenshot from './organiser-dashboard.png'
+import replayScreenshot from './replay-wall.png'
+
+At Reality Check, we gave teams a simulated robot arm, a tray, and a fixture with holes and hexagonal pockets. The job was to pick up the right part and put it where it belonged. Teams could see how their code performed on a live leaderboard, and the top three qualified for a final on the physical arm.
+
+I was one of the organisers of Reality Check, which AI Engine hosted at Dawn Capital in London on 28 and 29 November 2026. I worked on the benchmark and evaluation platform. By Friday I was also working with the real UR12e, figuring out how to record demonstrations that teams could train on the next morning.
+
+## Before the event
+
+### Finding a task we could evaluate
+
+The first version of the idea was a competition between agents. We moved towards physical AI because we wanted a challenge you could see. A nut either sits flat in the fixture or catches on the edge. Having entered plenty of hackathons where your score came down to how a demo landed in the room, I wanted teams to have feedback while they were still building. Kaggle was the reference point. Submit a change, see how it performs on a shared benchmark, and decide what to try next.
+
+Three weeks out, we were still asking people in robotics where to pitch the difficulty and deciding what the robot should do. Pick and place gave us something we could explain quickly. We settled on a fixture with an open tray, holes for bolts, and hexagonal pockets for nuts. The two public tasks used the same workcell. In the first, the arm drops a part into the tray. In the second, it seats a bolt and a nut in the fixture. The tray gives you room to be a little off. A nut can be directly above its pocket and still catch because the flats are rotated a few degrees.
+
+The nice thing about the fixture was how much we could change around it. A bolt could start on its side or standing on its head. The fixture could shift, and a smaller washer might be sitting next to the part the robot had been asked to pick up. The policy received a text instruction and three views of the current scene, one from the wrist and two from the sides. It also received matching images of the finished arrangement. A team had to decide how to use those inputs, and could bring anything from a learned policy to a geometric controller.
+
+<figure>
+  <img
+    src="/media/flux-ik/cell-keypoints.jpg"
+    alt="Simulated robot workcell with loose fasteners, an open tray, and a fixture with holes and hex pockets"
+    loading="lazy"
+    width="640"
+    height="360"
+    class="w-full rounded-xl"
+  />
+  <figcaption>The simulated workcell from one of my test runs, with detector keypoints over the loose parts and their destinations.</figcaption>
+</figure>
+
+### Giving teams something to optimise
+
+The basic scoring rule was to finish first, then earn more for doing it precisely and quickly. If the arm was still holding a bolt over the hole, it had made progress. A completed placement meant releasing the bolt and having it stay seated. That distinction made the score more informative than distance to the target alone. A robot could get close every time and still have an insertion problem worth investigating.
+
+We expected teams to improve quickly on the two public tasks, so each evaluation also included four hidden tasks built from the same parts kit. Each of the six tasks ran four times, with the same starting conditions for every submission. The hidden tasks counted for most of the total. We gave teams each hidden task’s score under an anonymous ID during the event. They could see whether an improvement carried over, with the scenes themselves kept private. I liked that a team could come away from a submission with a specific question, such as why its public results were going up while one hidden score kept slipping. [Reality Check participant pack](https://github.com/lucasucal/reality-check-contestants)
+
+### Designing the system to handle the load
+
+Several teams could hit Submit within minutes of each other. Every submission meant loading a model and running 24 simulated episodes, so a burst could keep the evaluation GPUs busy for a while. The longer teams waited for scores, the less time they had to act on them. And if the queue stopped moving, we could expect angry noises from across the room. We wanted the system to tell us first.
+
+<figure>
+  <Image
+    src={infrastructureSketch}
+    alt="Hand-drawn diagram connecting the participant and organiser frontends, FastAPI and a Go job queue on a Google Cloud VM, Modal evaluation workers, GB10 render workers, and Slack alerts."
+    loading="lazy"
+    class="w-full rounded-xl"
+  />
+  <figcaption>The state of our infrastructure on Wednesday, three days before the hackathon.</figcaption>
+</figure>
+
+#### Keeping the queue moving
+
+Teams submitted a GitHub repository and a Hugging Face model through the AI Engine frontend. The FastAPI backend on a Google Cloud VM checked both and pinned their revisions before accepting the job. A Go scheduler sent accepted jobs to idle GPU workers, and an hourly cooldown per team gave others a chance to get a run in. Teams could see when a submission was queued, starting, or running. Once the public tasks ran, the logs and results helped them work out what to fix.
+
+#### Separate GPUs for evaluation and replays
+
+We originally planned to evaluate submissions on the local NVIDIA GB10 machines. We moved evaluation to RTX PRO 6000 GPUs on Modal so several teams could run in parallel, and kept the GB10s on site for Isaac Sim replays. MuJoCo produced the score and recorded the arm’s motion. As soon as the evaluation finished, its GPU could pick up the next submission while a GB10 turned the recording into a replay for the room. A low score might send you looking for a problem with insertion. The replay could show the bolt slipping out of the gripper on the way to the fixture.
+
+<figure class="not-prose my-8" id="platform-screenshots">
+  <div class="grid gap-4 sm:grid-cols-3">
+    {[
+      { screenshot: exchangeScreenshot, label: 'AI Engine Exchange', alt: 'The Reality Check participant hub in AI Engine Exchange, with navigation for teams and policy runs.' },
+      { screenshot: organiserScreenshot, label: 'Organiser dashboard', alt: 'The organiser dashboard showing the submission queue, evaluation worker health and example runs in progress.' },
+      { screenshot: replayScreenshot, label: 'Replay wall', alt: 'Four robot replays in a two-by-two grid, showing one camera angle per sample team.' },
+    ].map(({ screenshot, label, alt }) => (
+      <div>
+        <a href={screenshot.src} target="_blank" rel="noopener" class="block">
+          <Image
+            src={screenshot}
+            alt={alt}
+            width={720}
+            loading="lazy"
+            class="aspect-[8/5] w-full rounded-lg border border-border bg-[#0c0d0f] object-contain"
+          />
+        </a>
+        <p class="mt-2 text-sm font-medium">{label}</p>
+      </div>
+    ))}
+  </div>
+  <figcaption class="mt-3 text-sm text-muted-foreground">
+    The participant hub, organiser dashboard, and replay wall. The dashboard and replay wall show sample runs captured locally.
+  </figcaption>
+</figure>
+
+#### Knowing when to step in
+
+The organiser dashboard showed evaluation workers and render workers separately. If a replay worker went offline, we could go and check the machine while evaluations carried on. If no evaluation worker was available, we needed to act even when the queue was empty. Prometheus watched worker health, and Alertmanager routed alerts into Slack, where Devin could help triage and open issues. Critical alerts also paged our phones through ntfy, which mattered when we were away from Slack helping participants or working on the robot.
+
+### Friday at Dawn Capital
+
+On Friday we tested what would happen if a server or worker went down. At the venue, the bigger job was getting the setup working on the physical UR12e. The simulator already gave a policy camera frames and joint readings in a predictable format. We had to drive the actual arm, capture its camera views and state, and turn that into the observations and actions teams could train on. We spent part of Friday writing and testing the teleoperation and recording scripts so we could collect demonstrations ourselves. We got the recording path working and kept working on the rest of the physical setup during the event.
+
+## During the event
+
+### Getting data into teams’ hands
+
+By Saturday morning, before the hackathon started, we’d uploaded the episodes from the real UR12e. The recordings included the wrist and side cameras, joint states, and gripper commands. Teams could use them to train a policy, alongside generating their own demonstrations in the simulator. The shared data gave people a way to start with the real workcell even if they would spend most of the weekend testing in simulation. [Reality Check dataset](https://huggingface.co/datasets/w3joe/reality-check-dataset)
+
+Once the queue was open, I could see one thing I’d change about submissions. We’d asked for public GitHub repositories, which made a team’s approach visible while everyone was still competing. I’d give teams a private submission option next time so they could decide when to publish their work.
+
+### Patching the simulator with the queue still open
+
+We caught a simulator bug early on Saturday and sent teams an updated participant pack so they could bring their local practice setup up to date. That took care of future runs. The leaderboard still contained scores measured against the previous simulator, and we needed to put those submissions through the patched version as well. Asking teams to submit again would have interrupted their work and left us depending on everyone to recreate the earlier run themselves.
+
+The platform already had the original code revision and model snapshot for each entry, so we could rerun the same policies and record which simulator version produced each result. We sent about 50 reruns to a separate pool of Modal GPUs and kept regular submissions on the main queue. That let teams continue iterating while we brought the existing scores onto the patched simulator. The servers stayed up through the change and we avoided a serious queue delay. The part I was happiest about was that teams could keep using the platform while we repaired the results it depended on.
+
+### Our own experiment alongside the competition
+
+The real arm was our hackathon within the hackathon. While the teams worked on their policies, we kept working on the physical setup and trying different approaches in simulation to understand what the benchmark demanded. I tested vision-language-action models, which predict robot moves from images and instructions, and controllers that used classical vision and inverse kinematics to turn a target gripper pose into joint movements.
+
+One thing that stood out in my runs was how differently the tray and the fixture behaved. A grasp could lift a bolt cleanly enough to carry it into the tray while leaving it hanging at an angle that would catch on the rim of a hole. From the perspective of a grasp detector, both attempts started with a success. From the perspective of the full task, the pose of the bolt in the gripper had already decided a lot about what would happen next. I wrote up those simulation experiments separately. [FLUX 3 Action and inverse kinematics](/blog/flux-3-action-ik-reality-check/)
+
+{/* Continue the event section with Sunday's account, then add the post-event section. */}
