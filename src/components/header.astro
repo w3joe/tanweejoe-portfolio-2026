@@ -1,28 +1,47 @@
 ---
 import Link from '@/components/link.astro'
+import ThemeToggle from '@/components/theme-toggle.astro'
 import { NAV_LINKS } from '@/consts'
 
+interface Props {
+  /** Match the wider max-w-3xl column used by posts and index pages. */
+  wide?: boolean
+}
+
+const { wide = false } = Astro.props
 const { pathname } = Astro.url
 ---
 
-<div class="border-border bg-background/85 border-b backdrop-blur-sm">
+<div class="border-border bg-background/85 relative border-b backdrop-blur-sm">
   <div
-    class="mx-auto flex max-w-2xl items-center justify-between gap-4 px-4 py-4"
+    class:list={[
+      'mx-auto flex h-12 items-center justify-between gap-4 px-4',
+      wide ? 'max-w-3xl' : 'max-w-2xl',
+    ]}
   >
-    <Link
-      href="/"
-      class="group/home text-muted-foreground hover:text-foreground inline-flex items-center gap-2 font-mono text-xs transition-colors duration-[var(--dur-micro)]"
-    >
-      <span class="text-accent-dim select-none" aria-hidden="true">~/</span>
-      <span>tanweejoe</span>
-    </Link>
+    <div class="flex min-w-0 flex-1 items-center gap-2">
+      <Link
+        href="/"
+        class="group/home text-muted-foreground hover:text-foreground font-label inline-flex shrink-0 items-center gap-2 text-xs transition-colors duration-[var(--dur-micro)]"
+      >
+        <span class="text-accent-dim select-none" aria-hidden="true">~/</span>
+        <span>tanweejoe</span>
+      </Link>
+      {
+        /* Post pages slot their section switcher in here, so the bar stays one row. */
+      }
+      <slot />
+    </div>
 
-    <nav class="flex items-center gap-5 font-mono text-xs">
+    <nav class="font-label flex items-center gap-5 text-xs">
       {
         NAV_LINKS.map((item) => {
+          // `/#blog` points at a home-page section, but it's the active link
+          // anywhere under /blog/.
+          const section = item.href.replace('/#', '/')
           const isActive =
             pathname === item.href ||
-            (item.href !== '/' && pathname.startsWith(item.href))
+            (section !== '/' && pathname.startsWith(section))
           return (
             <Link
               href={item.href}
@@ -37,6 +56,7 @@ const { pathname } = Astro.url
           )
         })
       }
+      <ThemeToggle class="-mr-2" />
     </nav>
   </div>
 </div>

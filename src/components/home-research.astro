@@ -13,7 +13,11 @@ const { publications } = Astro.props
 
 {
   publications.length > 0 && (
-    <section aria-labelledby="publications-heading" class="flex flex-col gap-5">
+    <section
+      id="publications"
+      aria-labelledby="publications-heading"
+      class="flex scroll-mt-8 flex-col gap-5 lg:scroll-mt-24"
+    >
       <SectionHeading id="publications-heading" title="Publications" />
 
       <ul class="flex flex-col">
@@ -24,7 +28,7 @@ const { publications } = Astro.props
                 <span class="min-w-0 flex-1 font-semibold text-pretty">
                   {publication.data.title}
                 </span>
-                <span class="text-muted-foreground mt-0.5 shrink-0 font-mono text-xs whitespace-nowrap tabular-nums">
+                <span class="text-muted-foreground font-label mt-0.5 shrink-0 text-xs whitespace-nowrap tabular-nums">
                   {formatEntryDate(publication.data.date)}
                 </span>
               </Fragment>

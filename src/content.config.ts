@@ -43,9 +43,25 @@ const projects = defineCollection({
       image: image().optional(),
       /** Path to a generated vector cover under /public/covers. */
       cover: z.string().optional(),
-      link: z.url(),
+      /** Omit when there's nothing public to link to (e.g. a private repo). */
+      link: z.url().optional(),
+      /** A blog post about the project, e.g. /blog/some-post/. */
+      writeup: z.string().optional(),
       startDate: z.coerce.date().optional(),
       endDate: z.coerce.date().optional(),
+      /** Hackathon and competition results, shown as medals on the row. */
+      awards: z
+        .array(
+          z.object({
+            event: z.string(),
+            /** Podium finish; omit for non-podium recognition. */
+            place: z
+              .union([z.literal(1), z.literal(2), z.literal(3)])
+              .optional(),
+            date: z.coerce.date(),
+          }),
+        )
+        .optional(),
     }),
 })
 

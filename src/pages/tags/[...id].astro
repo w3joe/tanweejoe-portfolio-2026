@@ -45,7 +45,7 @@ const { tag, posts } = Astro.props
     <h1 class="text-3xl font-bold tracking-tight">
       <span class="text-accent-dim select-none">#</span>{tag}
     </h1>
-    <p class="text-muted-foreground mt-2 font-mono text-xs">
+    <p class="text-muted-foreground font-label mt-2 text-xs">
       {posts.length} post{posts.length === 1 ? '' : 's'}
     </p>
   </header>

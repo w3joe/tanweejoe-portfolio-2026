@@ -3,10 +3,16 @@
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
 @theme inline {
+  /* Sans for body and headings; a quirkier geometric grotesk for the small
+     UI labels (dates, nav, section markers). Mono is kept for code only. */
   --font-sans:
-    'IBM Plex Sans Variable', 'Plex Sans Fallback', ui-sans-serif, system-ui,
-    sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
-    'Noto Color Emoji';
+    'Hanken Grotesk Variable', 'Hanken Grotesk Fallback', ui-sans-serif,
+    system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+    'Segoe UI Symbol', 'Noto Color Emoji';
+  --font-label:
+    'Space Grotesk Variable', 'Space Grotesk Fallback', ui-sans-serif,
+    system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+    'Segoe UI Symbol', 'Noto Color Emoji';
   --font-mono:
     'IBM Plex Mono', 'Plex Mono Fallback', ui-monospace, SFMono-Regular, Menlo,
     Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
@@ -46,17 +52,25 @@
 }
 
 /**
- * Metric-matched fallbacks. Both Plex faces measure upm 1000 / asc 1025 /
- * desc -275 / xHeight 516 (read straight off the shipped font binaries), so the
- * fallback occupies near-identical space and the swap doesn't reflow the page
- * mid-entrance-animation.
+ * Metric-matched fallbacks, so the swap from Arial doesn't reflow the page
+ * mid-entrance-animation. Ascent/descent come from each font's hhea table and
+ * size-adjust from its average lowercase advance against Arial's.
  */
 @font-face {
-  font-family: 'Plex Sans Fallback';
+  font-family: 'Hanken Grotesk Fallback';
   src: local('Arial');
-  size-adjust: 99.51%;
-  ascent-override: 103.01%;
-  descent-override: 27.64%;
+  size-adjust: 102.68%;
+  ascent-override: 97.39%;
+  descent-override: 29.51%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Space Grotesk Fallback';
+  src: local('Arial');
+  size-adjust: 112.93%;
+  ascent-override: 87.13%;
+  descent-override: 25.86%;
   line-gap-override: 0%;
 }
 
@@ -94,6 +108,22 @@
   --accent-dim: oklch(from var(--accent) l c h / 0.55);
 
   --destructive: oklch(0.704 0.191 22.216);
+
+  color-scheme: dark;
+}
+
+/* Light: warm off-white paper, near-black ink. The green drops in lightness
+   so links and state still read at AA contrast on the pale surface. */
+:root[data-theme='light'] {
+  --background: #fafaf8;
+  --foreground: #141516;
+  --muted: oklch(from var(--foreground) l c h / 0.05);
+  --muted-foreground: oklch(from var(--foreground) l c h / 0.62);
+  --border: oklch(from var(--foreground) l c h / 0.13);
+  --accent: oklch(0.52 0.14 152);
+  --destructive: oklch(0.55 0.2 25);
+
+  color-scheme: light;
 }
 
 @layer base {

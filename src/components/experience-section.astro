@@ -9,6 +9,8 @@ const LOGOS: Record<
   string,
   { src: string; cover?: boolean; tile?: 'light' | 'dark' }
 > = {
+  /** White eye mark on NVIDIA green, baked into the SVG. */
+  NVIDIA: { src: '/logos/nvidia.svg', cover: true },
   /** Flat-white mark — needs a dark tile to be visible at all. */
   Refractal: { src: '/logos/refractal.svg', tile: 'dark' },
   OpenSRE: { src: '/logos/opensre.png', cover: true },
@@ -44,7 +46,11 @@ const SKILL_ICONS: Record<string, string> = {
 }
 ---
 
-<section aria-labelledby="experience-heading" class="flex flex-col gap-5">
+<section
+  id="experience"
+  aria-labelledby="experience-heading"
+  class="flex scroll-mt-8 flex-col gap-5 lg:scroll-mt-24"
+>
   <SectionHeading id="experience-heading" title="Experience" />
 
   <ul class="flex flex-col">
@@ -54,7 +60,7 @@ const SKILL_ICONS: Record<string, string> = {
         const tenure = formatTenure(job.start, job.end)
         return (
           <li>
-            <DisclosureRow open={index === 0}>
+            <DisclosureRow open={index === 0} name="experience">
               <Fragment slot="summary">
                 <span
                   class:list={[
@@ -94,7 +100,7 @@ const SKILL_ICONS: Record<string, string> = {
                 </span>
 
                 {/* Ledger column: every row's dates land on the same axis. */}
-                <span class="mt-0.5 shrink-0 text-right font-mono text-xs leading-snug tabular-nums">
+                <span class="font-label mt-0.5 shrink-0 text-right text-xs leading-snug tabular-nums">
                   <span class="text-muted-foreground block whitespace-nowrap">
                     {tenure.range}
                   </span>
@@ -117,7 +123,7 @@ const SKILL_ICONS: Record<string, string> = {
                   href={job.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="text-muted-foreground hover:text-accent mt-3 inline-flex items-center gap-1.5 font-mono text-xs underline-offset-4 transition-colors hover:underline"
+                  class="text-muted-foreground hover:text-accent font-label mt-3 inline-flex items-center gap-1.5 text-xs underline-offset-4 transition-colors hover:underline"
                 >
                   {job.url.replace(/^https?:\/\//, '')}
                   <svg
@@ -143,7 +149,7 @@ const SKILL_ICONS: Record<string, string> = {
                   aria-label={`Skills used at ${job.organization}`}
                 >
                   {job.skills.map((skill) => (
-                    <li class="border-border text-muted-foreground inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 font-mono text-xs">
+                    <li class="border-border text-muted-foreground font-label inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-xs">
                       {SKILL_ICONS[skill] && (
                         <Icon
                           name={SKILL_ICONS[skill]}

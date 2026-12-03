@@ -14,6 +14,17 @@ export type ExperienceEntry = {
 
 export const EXPERIENCE: ExperienceEntry[] = [
   {
+    title: 'Software Engineer (UCL IXN)',
+    organization: 'NVIDIA',
+    location: 'London, UK',
+    start: 'Oct 2026',
+    end: 'Present',
+    bullets: [
+      'Develop distributed multi-GPU inference pipeline, orchestrating workloads and coordinating execution of video-generation and world models across accelerators.',
+    ],
+    skills: [],
+  },
+  {
     title: 'Software Engineer',
     organization: 'Refractal',
     location: 'London, UK',

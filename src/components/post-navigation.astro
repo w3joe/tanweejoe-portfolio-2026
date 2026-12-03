@@ -29,7 +29,7 @@ const isSubpost = !!parentPost
     />
     <div class="flex flex-col items-start overflow-hidden text-wrap">
       <span
-        class="text-muted-foreground/70 text-left font-mono text-xs lowercase"
+        class="text-muted-foreground/70 font-label text-left text-xs lowercase"
       >
         {isSubpost ? 'Previous Subpost' : 'Previous Post'}
       </span>
@@ -56,7 +56,7 @@ const isSubpost = !!parentPost
           class="mr-2 size-4 transition-transform group-hover:-translate-y-1"
         />
         <div class="flex flex-col items-center overflow-hidden text-wrap">
-          <span class="text-muted-foreground/70 text-center font-mono text-xs lowercase">
+          <span class="text-muted-foreground/70 font-label text-center text-xs lowercase">
             Parent Post
           </span>
           <span class="w-full text-center text-sm text-balance text-ellipsis">
@@ -79,7 +79,7 @@ const isSubpost = !!parentPost
   >
     <div class="flex flex-col items-end overflow-hidden text-wrap">
       <span
-        class="text-muted-foreground/70 text-right font-mono text-xs lowercase"
+        class="text-muted-foreground/70 font-label text-right text-xs lowercase"
       >
         {isSubpost ? 'Next Subpost' : 'Next Post'}
       </span>

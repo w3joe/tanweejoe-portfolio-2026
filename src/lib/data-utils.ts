@@ -30,12 +30,26 @@ export async function getAllPostsAndSubposts(): Promise<
     .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf())
 }
 
+/** Most recent podium finish, or null if the project never placed. */
+export function latestPodium(project: CollectionEntry<'projects'>) {
+  const podiums = (project.data.awards ?? []).filter((award) => award.place)
+  if (podiums.length === 0) return null
+  return podiums.reduce((a, b) => (b.date > a.date ? b : a))
+}
+
+/**
+ * Podium finishes first, newest win first, so the wins lead the section; the
+ * rest follow by start date.
+ */
 export async function getAllProjects(): Promise<CollectionEntry<'projects'>[]> {
   const projects = await getCollection('projects')
+  const time = (date?: Date) => date?.getTime() ?? 0
   return projects.sort((a, b) => {
-    const dateA = a.data.startDate?.getTime() || 0
-    const dateB = b.data.startDate?.getTime() || 0
-    return dateB - dateA
+    const winA = latestPodium(a)
+    const winB = latestPodium(b)
+    if (winA && winB) return time(winB.date) - time(winA.date)
+    if (winA || winB) return winA ? -1 : 1
+    return time(b.data.startDate) - time(a.data.startDate)
   })
 }
 

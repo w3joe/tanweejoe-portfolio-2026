@@ -8,4 +8,8 @@ tags:
 cover: '/covers/treeminspls.svg'
 link: 'https://github.com/w3joe/treeminspls'
 startDate: '2025-04-01'
+awards:
+  - event: 'Google DeepMind Gemini Hackathon 2025'
+    place: 2
+    date: '2025-12-01'
 ---

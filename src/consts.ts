@@ -13,7 +13,7 @@ export const SITE: Site = {
 
 export const NAV_LINKS: SocialLink[] = [
   {
-    href: '/blog',
+    href: '/#blog',
     label: 'blog',
   },
 ]
@@ -28,7 +28,11 @@ export const SOCIAL_LINKS: SocialLink[] = [
     label: 'LinkedIn',
   },
   {
-    href: 'mailto:tanweejoe@gmail.com',
+    href: 'https://x.com/tanweejoe',
+    label: 'X',
+  },
+  {
+    href: 'mailto:joe.tan.25@ucl.ac.uk',
     label: 'Email',
   },
   {
@@ -50,6 +54,7 @@ export const ICON_MAP: IconMap = {
   GitHub: 'lucide:github',
   LinkedIn: 'lucide:linkedin',
   Twitter: 'lucide:twitter',
+  X: 'simple-icons:x',
   Email: 'lucide:mail',
   RSS: 'lucide:rss',
   'Hugging Face': 'lucide:brain',

@@ -23,7 +23,41 @@ import PostHog from './posthog.astro'
     content="telephone=no,date=no,address=no,email=no,url=no"
   />
 
-  <meta name="theme-color" content="#121314" />
+  <meta
+    name="theme-color"
+    content="#121314"
+    media="(prefers-color-scheme: dark)"
+  />
+  <meta
+    name="theme-color"
+    content="#fafaf8"
+    media="(prefers-color-scheme: light)"
+  />
+
+  {
+    /* Theme: a saved choice wins, otherwise follow the OS. Runs before first
+      paint so there's no flash, and again after every client-side navigation,
+      because the incoming page's <html> arrives with the default theme. */
+  }
+  <script is:inline>
+    ;(() => {
+      const apply = () => {
+        let saved = null
+        try {
+          saved = localStorage.getItem('theme')
+        } catch {}
+        const theme =
+          saved === 'light' || saved === 'dark'
+            ? saved
+            : matchMedia('(prefers-color-scheme: light)').matches
+              ? 'light'
+              : 'dark'
+        document.documentElement.dataset.theme = theme
+      }
+      apply()
+      document.addEventListener('astro:after-swap', apply)
+    })()
+  </script>
 
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />

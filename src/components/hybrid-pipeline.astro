@@ -1,0 +1,106 @@
+---
+/**
+ * Flow diagram for a learned/classical hand-off. Steps run left to right on
+ * wide screens and top to bottom on phones. Learned steps take the accent so
+ * the reader can see at a glance which parts the model owns.
+ */
+interface Step {
+  title: string
+  detail?: string
+  /** true = done by the learned model, false = classical code. */
+  learned?: boolean
+}
+
+interface Props {
+  title: string
+  caption?: string
+  steps: Step[]
+  /** Optional side exit, drawn under the step it leaves from. */
+  exit?: { from: number; label: string; detail?: string }
+}
+
+const { title, caption, steps, exit } = Astro.props
+---
+
+<figure class="not-prose my-8">
+  <figcaption class="mb-4">
+    <span class="text-foreground block text-sm font-semibold">{title}</span>
+    {
+      caption && (
+        <span class="text-muted-foreground/70 font-label mt-0.5 block text-xs">
+          {caption}
+        </span>
+      )
+    }
+  </figcaption>
+
+  <ol
+    class="grid gap-2 sm:gap-0"
+    style={`grid-template-columns:repeat(${steps.length},minmax(0,1fr))`}
+    data-pipeline
+  >
+    {
+      steps.map((step, i) => (
+        <li class="relative flex flex-col sm:pr-5">
+          <div
+            class:list={[
+              'flex h-full flex-col gap-1 rounded-md border px-3 py-2.5',
+              step.learned
+                ? 'border-accent/60 bg-accent/10'
+                : 'border-border bg-muted/40',
+            ]}
+          >
+            <span
+              class:list={[
+                'font-label text-[0.625rem] tracking-wider uppercase',
+                step.learned ? 'text-accent' : 'text-muted-foreground/70',
+              ]}
+            >
+              {i + 1} · {step.learned ? 'FLUX' : 'classical'}
+            </span>
+            <span class="text-foreground text-sm leading-snug font-medium">
+              {step.title}
+            </span>
+            {step.detail && (
+              <span class="text-muted-foreground text-xs leading-snug">
+                {step.detail}
+              </span>
+            )}
+          </div>
+          {i < steps.length - 1 && (
+            <span
+              class="text-muted-foreground/60 absolute top-1/2 right-0.5 hidden -translate-y-1/2 text-sm sm:block"
+              aria-hidden="true"
+            >
+              →
+            </span>
+          )}
+          {exit && exit.from === i && (
+            <div class="mt-2 flex flex-col items-start sm:mr-5">
+              <span
+                class="text-destructive font-label text-xs"
+                aria-hidden="true"
+              >
+                ↓ {exit.label}
+              </span>
+              {exit.detail && (
+                <span class="text-muted-foreground mt-0.5 text-xs leading-snug">
+                  {exit.detail}
+                </span>
+              )}
+            </div>
+          )}
+        </li>
+      ))
+    }
+  </ol>
+</figure>
+
+<style>
+  /* Phones: one step per row, top to bottom. */
+  @media (width < 40rem) {
+    [data-pipeline] {
+      grid-template-columns: minmax(0, 1fr) !important;
+    }
+  }
+</style>

@@ -6,5 +6,5 @@ bio: 'Software engineer at Refractal. Penultimate-year Computer Science student 
 website: 'https://tanweejoe.com'
 github: 'https://github.com/w3joe'
 linkedin: 'https://www.linkedin.com/in/tanweejoe'
-mail: 'tanweejoe@gmail.com'
+mail: 'joe.tan.25@ucl.ac.uk'
 ---

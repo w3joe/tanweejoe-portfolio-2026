@@ -13,7 +13,11 @@ const { posts } = Astro.props
 
 {
   posts.length > 0 && (
-    <section aria-labelledby="writing-heading" class="flex flex-col gap-5">
+    <section
+      id="blog"
+      aria-labelledby="writing-heading"
+      class="flex scroll-mt-8 flex-col gap-5 lg:scroll-mt-24"
+    >
       <SectionHeading id="writing-heading" title="Writing" />
 
       <ul class="flex flex-col">
@@ -28,29 +32,6 @@ const { posts } = Astro.props
           </li>
         ))}
       </ul>
-
-      <a
-        href="/blog"
-        class="focus-visible:ring-ring focus-visible:ring-offset-background text-muted-foreground hover:text-accent mt-1 inline-flex w-fit items-center gap-1.5 rounded-md font-mono text-xs underline-offset-4 transition-colors outline-none hover:underline focus-visible:ring-2 focus-visible:ring-offset-4"
-      >
-        view all posts
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.75"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          class="size-3.5"
-          aria-hidden="true"
-        >
-          <path d="M5 12h14" />
-          <path d="m12 5 7 7-7 7" />
-        </svg>
-      </a>
     </section>
   )
 }

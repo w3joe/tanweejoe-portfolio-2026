@@ -1,0 +1,352 @@
+---
+title: 'Where a world action model helps, and where it fails at millimetre assembly'
+description: 'Fine-tuning FLUX 3 Action for a robot arm and pairing it with classical inverse kinematics: strong on open tray drops, zero on millimetre assembly.'
+date: 2026-12-02
+tags: ['hackathon', 'robotics', 'vla']
+authors: ['tan-wee-joe']
+draft: false
+---
+
+import ChartBars from '@/components/chart-bars.astro'
+import ChartCompare from '@/components/chart-compare.astro'
+import HybridPipeline from '@/components/hybrid-pipeline.astro'
+
+At the Reality Check robotics hackathon in November 2026, I spent three days trying to get [FLUX 3 Action](https://bfl.ai/models/flux-3-action), Black Forest Labs' open-weights 7B action model, to assemble bolts, nuts and washers with a UR12e robot arm. Tight assembly clearances punish pure neural control, so I also paired FLUX with classical inverse kinematics (IK, the geometry solver that converts a target 3D hand pose into arm joint angles) in two ways: letting FLUX steer while IK converts every step, and letting FLUX grasp the part before a classical controller seats it.
+
+Scaling up my training data roughly 5× took FLUX 3 Action on its own from **2/16 to 11/16** on dropping bolts into an open tray. It also hit **6/8** zero-shot on an unseen bolt-to-tray practice task while ignoring wrong-sized decoy parts. On every millimetre insertion task, FLUX scored **0**.
+
+Handing a FLUX grasp off to my classical placement controller worked **7/8** times on open tray drops and **0/7** times on tight insertions.
+
+All runs below are in the Reality Check MuJoCo physics simulator. The 90 teleoperation episodes from a real arm in my dataset were training data only; nothing ran on physical hardware.
+
+## Two problems on one tabletop
+
+In each episode, a six-joint UR12e arm with a parallel-jaw gripper sits in front of a cyan fixture block and loose fasteners of varying sizes, sometimes mixed with wrong-sized decoys. At each step, the policy receives three camera views (`wrist`, `left`, `right`), three matching goal images showing the finished scene for that episode, current joint and gripper readings, and a text prompt. It outputs small joint updates over a 60-second episode inside an offline GPU container with no custom CUDA extensions, capped by a 60-second target compute budget.
+
+Two very different physical problems sit side by side on that fixture:
+
+- **Coarse tray drops**: a `120 × 160 mm` open tray where any stable landing pose counts.
+- **Millimetre insertions**: vertical bevelled holes (bores, `±3.0 mm` bolt alignment) and hexagonal sockets (hex pockets, `±1.5 mm` centring and `±1.0°` rotation).
+
+Incomplete episodes score under 15 points, while completed ones earn 70 plus a centring and speed bonus, and touching any decoy part into a seat wipes the episode score to zero. The four secret test tasks (`hidden_1..4`) are unseen tasks the organisers held back for scoring.
+
+<figure>
+  <img
+    src="/media/flux-ik/cell-keypoints.jpg"
+    alt="Left-camera view of the UR12e cell with keypoint detections on the fixture and fasteners"
+    loading="lazy"
+    width="640"
+    height="360"
+    class="w-full rounded-xl"
+  />
+  <figcaption>Left-camera view of the workcell, showing detected keypoints on the holes, hex pockets, side tray and loose fasteners.</figcaption>
+</figure>
+
+## Post-training FLUX 3 Action for a UR12e
+
+[FLUX 3 Action](https://bfl.ai/models/flux-3-action) is a 7B model built on [`black-forest-labs/flux-3-action-base`](https://huggingface.co/black-forest-labs/flux-3-action-base) that pairs a diffusion transformer with a compressed video encoder (Video VAE) and a `Qwen3-VL` vision-language encoder. Trained mostly on internet and human-hand video before robotics post-training, it jointly predicts future video frames and chunks of robot actions.
+
+My first question was whether a 7B video-and-action model could survive the compute budget in pure PyTorch without custom attention kernels. Out of the box, encoding two history frames took **12.53 seconds** per call, blowing the entire 60-second compute budget in five moves. Switching to single-frame inference cut latency to **425 ms** per chunk, or **301 ms** with `torch.compile`. That left enough headroom to finish a full episode in roughly 40 seconds of compute time.
+
+<ChartBars
+  title="Time to predict one action chunk"
+  caption="milliseconds per call, lower is better · the whole episode gets 60 s of compute"
+  labelWidth={18}
+  bars={[
+    { label: 'Two history frames', value: 12530, display: '12.53 s' },
+    { label: 'One frame', value: 425, display: '425 ms' },
+    { label: 'One frame, compiled', value: 301, display: '301 ms', emphasis: true },
+  ]}
+/>
+
+Black Forest Labs' released checkpoints target different robot arms, so I fine-tuned `flux-3-action-base` for my three-camera UR12e setup in two stages:
+
+1. **First training run** (733 episodes): Combined all 90 real-arm teleoperation episodes from [`w3joe/reality-check-dataset`](https://huggingface.co/datasets/w3joe/reality-check-dataset) with scripted MuJoCo demonstrations on H100 GPUs. Tiling the three camera views into a single `320×576` image grid stopped the video encoder from running out of GPU memory, and routing checkpoint saves through CPU memory bypassed a distributed PyTorch save crash.
+2. **Second, bigger training run** (3,502 episodes): Warm-started from the first training run and scaled the dataset nearly 5× by adding generated multi-step demonstrations across bolts, nuts and washers into trays, holes and hex pockets. Training 4,000 extra updates across eight H100 GPUs took about 3.35 hours once I disabled an allocator bottleneck.
+
+## What FLUX learned on its own
+
+Scaling up the dataset cut FLUX's average joint prediction error on held-out validation chunks to under **2°**. When I evaluated the checkpoints closed-loop in MuJoCo, that improvement split the benchmark in two:
+
+<ChartCompare
+  title="FLUX on its own: tray drops improved with data, insertions never moved"
+  caption="share of episodes completed, per task"
+  labelWidth={20}
+  max={100}
+  series={[
+    { name: 'FLUX, first run' },
+    { name: 'FLUX, second bigger run', emphasis: true },
+    { name: 'Classical vision + IK' },
+  ]}
+  rows={[
+    { label: 'Bolt into tray', values: [12.5, 68.75, 100], display: ['2/16', '11/16', '16/16'] },
+    { label: 'Bigger bolt into tray (unseen)', values: [12.5, 75, 100], display: ['1/8', '6/8', '8/8'] },
+    { label: 'Bolt + nut into fixture', values: [0, 0, 100], display: ['0/16', '0/16', '16/16'] },
+    { label: 'Two nuts into pockets (unseen)', values: [0, 0, 100], display: ['0/8', '0/8', '8/8'] },
+    { label: 'Bolt then nut, in order (unseen)', values: [0, 0, 50], display: ['0/8', '0/8', '4/8'] },
+    { label: 'Washer + bolt into hole (unseen)', values: [0, 0, 62.5], display: ['0/8', '0/8', '5/8'] },
+  ]}
+/>
+
+<details class="results-table">
+<summary>Full numbers (successes · score)</summary>
+
+| Task | First training run (733 eps) | Second training run, mid | Second, bigger training run (3,502 eps) | Classical vision + IK |
+|---|---:|---:|---:|---:|
+| Public: `bolt_to_tray` | 2/16 · 13.13 | 5/16 · 33.01 | **11/16 · 71.44** (0 protective stops) | **16/16 · 106.79** |
+| Unseen practice: `test_m24_bolt_to_tray` | 1/8 · 12.98 | 2/8 · 27.73 | **6/8 · 77.12** | **8/8 · 108.27** |
+| Public: `bolt_and_nut_to_fixture` | 0/16 · 0.00 | 0/16 · 0.01 | **0/16 · 0.22** | **16/16 · 76.52** |
+| Unseen practice: `test_two_nuts_to_pockets` | 0/8 · 0.00 | 0/8 · 0.08 | **0/8 · 0.34** | **8/8 · 75.78** |
+| Unseen practice: `test_ordered_bolt_and_nut` | 0/8 · 0.00 | 0/8 · 0.08 | **0/8 · 0.51** | **4/8 · 38.01** |
+| Unseen practice: `test_washer_and_bolt_bore` | 0/8 · 0.11 | 0/8 · 1.00 | **0/8 · 1.06** | **5/8 · 49.68** |
+| Unseen practice: `test_washer_on_standing_bolt` | 0/8 · 0.00 | — | **0/8 · 0.05** (1 protective stop) | **8/8 · 96.03** |
+| Unseen practice: `test_harsh_poses_size_swap` | 0/8 · 0.00 | — | **0/8 · 0.00** | **5/8 · 49.80** |
+| Secret test tasks: `hidden_1..4` (practice settings) | — | — | **0/16 · 0.60 mean** (`0.53 / 0.03 / 0.00 / 1.83`) | **91.25 mean** (classical alone) |
+
+</details>
+
+Coarse tray placement scaled cleanly with data. On dropping a bolt into the open tray (`bolt_to_tray`), FLUX climbed from **2/16 to 11/16** with zero protective stops (the arm's safety halt). On an unseen practice task with a larger bolt and a smaller decoy (`test_m24_bolt_to_tray`), it hit **6/8**, ignoring the decoy and dropping the right bolt into the tray. That zero-shot decoy rejection genuinely surprised me.
+
+Millimetre assembly stayed stuck at zero. Across seating a bolt and nut (`bolt_and_nut_to_fixture`), five unseen practice insertion tasks, and the four secret test tasks (`hidden_1..4`), FLUX finished **0 out of 72** episodes.
+
+Three physical limits explain why pure end-to-end control hit a wall:
+
+1. **Heavy image compression blurs away part edges.** The Video VAE compresses images by 32× spatially, shrinking my tiled camera view to a `10×18` grid. Each visual token covers roughly 12 to 17 cm of tabletop, whereas hole clearances are `±1.5–3.0 mm`, so the bevelled hole rim disappears in the compressed representation.
+2. **Small joint errors become centimetre drift at the gripper.** Over the arm's reach, a ~2° joint error translates to **15 to 25 mm** at the fingertips. Two centimetres of slop fits comfortably inside an open tray, while missing a narrow hole by roughly 10× its clearance.
+3. **No goal-image conditioning.** Every step provides aligned goal photos showing the exact target layout for that episode's randomised camera and fixture pose, whereas FLUX 3 Action only takes live camera views and text.
+
+## Adding inverse kinematics: two hybrid designs
+
+If a learned action model handles rough approach and grasping while classical IK handles millimetre geometry, splitting the job makes sense. Drawing on coarse-to-fine imitation ([Johns, 2021](https://arxiv.org/abs/2105.06411)), residual assembly ([ResiP, Ankile et al., 2024](https://arxiv.org/abs/2407.16677)) and pose-guided insertion ([PoseInsert, Sun et al., 2025](https://arxiv.org/abs/2505.09424)), I built two FLUX + IK hybrids.
+
+| Design axis | **Hybrid A: FLUX steers, IK converts every step** | **Hybrid B: FLUX grasps, classical places** |
+|---|---|---|
+| **FLUX checkpoint** | 7-DoF Franka base, LoRA fine-tune (`step-5000 EMA`); takes `right` + `wrist` views | Full post-train of `flux-3-action-base` with a 7-D UR12e head (second, bigger training run EMA); takes `wrist` + `left` + `right` |
+| **Predicted action** | 32-step relative **end-effector** chunk (`[dx, dy, dz, rot6d, grip]`), 16 steps executed | 16-step **joint-space** chunk (`6 joints + grip`), 12 steps executed directly (no IK inside FLUX) |
+| **Role of IK & safety** | Pure-NumPy bounded damped-least-squares (DLS) IK (`max_iter=12` + table-clearance penalties) converts every EE target to clipped `joint_delta` | Classical stack pre-positions 10 cm above part, gates FLUX targets through workspace bounds + `0.42 m/s` flange cap + velocity scaling, then runs classical placement |
+| **Hand-off trigger** | Gripper hold for 3 chunks + near seat (`≤ 6 cm`), carried `≥ 2 s`, stalled `5 s`, or `36 s` FLUX compute budget; scripted vision-IK fallback after `20 s` no-grasp or `< 360` steps/goal left | Gripper hold (`[0.135, 0.50]`) + `35 mm` lift → caliper & pose guards (`≤ 20°` tilt, `+12 mm` pivot guard) → classical hand-off; `420`-step / `36 s` timeout fallback |
+| **Measured outcome** | **0.295** overall score (EMA) vs **~0.67** pure scripted vision-IK; cut off at **23/24** episodes by the 90-min deadline | **7/8** coarse tray hand-offs scored, **0/7** precise insertions; **−8 to −28 pts** vs classical on public tasks |
+
+### Hybrid A: FLUX steers, IK converts every step
+
+Hybrid A fine-tuned a LoRA adapter on FLUX's relative 3D hand-motion head and paired it with `Qwen3-VL-8B` as a step-zero planner. FLUX predicted short 3D gripper trajectories, and a bounded damped-least-squares IK solver converted them into safe joint updates while penalising table collisions. Once gripper sensors confirmed a stable hold near the seat, or if FLUX failed to grasp within 20 seconds of the compute budget, a classical vision-and-IK controller took over.
+
+Across an end-to-end test over the public tasks and the four secret test tasks, Hybrid A scored **0.295**, under half the **~0.67** of my classical vision-and-IK stack alone. Worse, repeated model warmups and long failed episodes pushed the run past the 90-minute wall-clock deadline at **23/24** episodes, which triggers an automatic zero in official scoring.
+
+### Hybrid B: FLUX grasps, classical places
+
+Letting FLUX wander across open space wasted most of each episode; without a starting hover, it drifted high above the table and missed every grasp. Hybrid B narrowed FLUX's job to just the local approach and pick, keeping FLUX (from my second, bigger training run) and my full classical stack loaded together in one process.
+
+<HybridPipeline
+  title="Hybrid B: who does what"
+  caption="accent = FLUX, grey = classical code"
+  steps={[
+    { title: 'Plan', detail: 'Qwen3-VL orders the parts from the goal images' },
+    { title: 'Hover', detail: 'Detector + IK park the gripper 10 cm above the part' },
+    { title: 'Grasp + lift', detail: 'FLUX does the last few centimetres', learned: true },
+    { title: 'Check the grip', detail: 'Reject decoys, tilted or too-high grasps' },
+    { title: 'Place', detail: 'Tray drop, or precise insertion into hole or pocket' },
+  ]}
+  exit={{ from: 2, label: 'timeout: 420 steps or 36 s', detail: 'Put the part down, back off, classical redoes the grasp' }}
+/>
+
+1. **Plan goals (`Qwen3-VL-8B`)**: Compare the live cameras, goal images and text instruction at step zero to build an ordered list of `(part, target seat)` goals while ignoring decoys.
+2. **Hover above the part (classical vision + IK)**: Detect parts with `YOLO11s-pose`, triangulate their 3D position across views, and move the gripper 10 cm directly above the target fastener.
+3. **Grasp phase (FLUX 3 Action)**: Execute joint-space FLUX action chunks wrapped in safety guards that prevent the fingers from hitting the tabletop and hold the jaws open until they descend to grasp height.
+4. **Hand-off checks or timeout rescue**: Once the part is lifted 35 mm, check jaw width and wrist angle to reject wrong-sized decoys, tilted grasps (`> 20°`), or high bolt pinches. If a grasp is rejected, or FLUX uses up 420 steps or 36 seconds of the compute budget without lifting the part, set anything held back down and let the classical controller run the goal.
+5. **Placement phase (classical controller)**: Drop the held part into the open tray, or run the classical precision controller to align and seat it into the hole or hex pocket, with one classical retry if budget remains.
+
+<figure>
+  <video
+    src="/media/flux-ik/hybrid-tray.mp4"
+    poster="/media/flux-ik/hybrid-tray.jpg"
+    autoplay
+    muted
+    loop
+    playsinline
+    preload="none"
+    width="1280"
+    height="720"
+    class="w-full rounded-xl"
+    aria-label="Hybrid run: FLUX grasps a bolt, then the classical controller drops it into the tray"
+  ></video>
+  <figcaption>Dropping a bolt into the tray in Hybrid B (score 105.0). Classical hover, FLUX grasp (orange), classical tray drop (blue).</figcaption>
+</figure>
+
+<figure>
+  <img
+    src="/media/flux-ik/handoff-head-down.jpg"
+    alt="Step 100 of the hybrid run: the bolt hangs head-down from the fingertips right after the hand-off"
+    loading="lazy"
+    width="1280"
+    height="720"
+    class="w-full rounded-xl"
+  />
+  <figcaption>Right after the Hybrid B hand-off. The bolt hangs head-down from the fingertips: fine for an open tray, unusable for a vertical hole.</figcaption>
+</figure>
+
+## What broke at the hand-off
+
+Across 72 grasp attempts from that hover on the public and unseen practice tasks, FLUX lifted a part **17 times** (about a quarter of the tries). What followed split cleanly by target geometry:
+
+- **Open tray drops after a FLUX grasp**: **7/8** succeeded across dropping a bolt into a tray (`bolt_to_tray`) and the unseen larger-bolt tray task (`test_m24_bolt_to_tray`).
+- **Tight insertions after a FLUX grasp**: **0/7** succeeded across seating a bolt and nut (`bolt_and_nut_to_fixture`) and threading a washer and bolt into a hole (`test_washer_and_bolt_bore`).
+
+<ChartCompare
+  title="Hybrid B rescued FLUX, but never beat classical alone"
+  caption="task score, higher is better · hybrid uses the pivot guard where it was run"
+  labelWidth={20}
+  series={[
+    { name: 'FLUX alone' },
+    { name: 'Hybrid B', emphasis: true },
+    { name: 'Classical alone' },
+  ]}
+  rows={[
+    { label: 'Bolt into tray', values: [33.01, 102.74, 110.33] },
+    { label: 'Bolt + nut into fixture', values: [0.01, 71.8, 86.81] },
+    { label: 'Bigger bolt into tray (unseen)', values: [27.73, 70.89, 111.21] },
+    { label: 'Two nuts into pockets (unseen)', values: [0.08, 41.36, 78.08] },
+    { label: 'Bolt then nut, in order (unseen)', values: [0.08, 21.77, 40.21] },
+    { label: 'Washer + bolt into hole (unseen)', values: [1.0, 51.7, 71.45] },
+  ]}
+/>
+
+<details class="results-table">
+<summary>Full numbers (successes · score)</summary>
+
+| Task | FLUX alone (second training run, mid) | Hybrid B: FLUX grasps, classical places | Hybrid B + pivot guard | Classical alone | Median steps (Hybrid B / Classical) |
+|---|---:|---:|---:|---:|---:|
+| Public: `bolt_to_tray` | 5/16 · 33.01 | **16/16 · 102.74** | 16/16 · 102.74 | **16/16 · 110.33** | 135 / 95 |
+| Public: `bolt_and_nut_to_fixture` | 0/16 · 0.01 | 13/16 · 63.93 | **15/16 · 71.80** | **16/16 · 86.81** | 860 / 357 |
+| Unseen practice: `test_m24_bolt_to_tray` | 2/8 · 27.73 | **6/8 · 70.89** | — | **8/8 · 111.21** | 403 / 95 |
+| Unseen practice: `test_two_nuts_to_pockets` | 0/8 · 0.08 | 4/8 · 41.36 | — | **8/8 · 78.08** | 1,094 / 521 |
+| Unseen practice: `test_ordered_bolt_and_nut` | 0/8 · 0.08 | 2/8 · 21.77 | — | **4/8 · 40.21** | 1,200 / 1,154 |
+| Unseen practice: `test_washer_and_bolt_bore` | 0/8 · 1.00 | 5/8 · 51.70 | — | **7/8 · 71.45** | 931 / 343 |
+
+</details>
+
+I also ran Hybrid B (with the bolt pivot guard and the final checkpoint from my second, bigger training run) on the four secret test tasks (`hidden_1..4`), under both practice settings and official scoring settings:
+
+<ChartCompare
+  title="Secret test tasks: the hybrid's points are mostly classical"
+  caption="mean score over 4 seeds, practice settings"
+  labelWidth={10}
+  series={[
+    { name: 'FLUX alone' },
+    { name: 'Hybrid B', emphasis: true },
+    { name: 'Classical alone' },
+  ]}
+  rows={[
+    { label: 'hidden_1', values: [0.53, 73.72, 80.65] },
+    { label: 'hidden_2', values: [0.03, 41.48, 100.17] },
+    { label: 'hidden_3', values: [0.0, 96.73, 103.46] },
+    { label: 'hidden_4', values: [1.83, 75.83, 80.7] },
+  ]}
+/>
+
+<details class="results-table">
+<summary>Full numbers (successes · score)</summary>
+
+| Secret test task | FLUX alone (second training run, practice settings) | Hybrid B (practice settings) | Hybrid B (scoring settings) | Classical alone |
+|---|---:|---:|---:|---:|
+| `hidden_1` | 0/4 · 0.53 | 4/4 · 73.72 | 3/4 · 61.35 | 80.65 |
+| `hidden_2` | 0/4 · 0.03 | 2/4 · 41.48 | 1/4 · 20.70 (1 protective stop) | 100.17 |
+| `hidden_3` | 0/4 · 0.00 | 4/4 · 96.73 | 4/4 · 95.58 | 103.46 |
+| `hidden_4` | 0/4 · 1.83 | 4/4 · 75.83 | 4/4 · 74.22 | 80.70 |
+| **Mean of 4** | **0.60** | **71.94** | **62.96** | **91.25** |
+
+</details>
+
+The **71.94** mean under practice settings makes it look as if FLUX was pulling its weight, when in reality it barely helped. Across 24 attempts on the four secret test tasks, FLUX handed over a usable grasp only **1 time**, and nearly all of Hybrid B's points came from the classical stack recovering after FLUX timed out or was bypassed.
+
+Logging ground-truth part poses offline for post-mortem debugging (never fed to the controller) exposed four failure modes at the seam between FLUX and classical IK.
+
+### 1. Grasping too high flips bolts head-down
+
+On horizontal bolts, FLUX consistently closed its fingers **28 to 40 mm** higher than my classical controller did. Only the bottom edge of the pads caught one end of the shaft, so gravity swung the bolt head-down on lift, as shown in the photo above.
+
+A head-down bolt dropped into an open tray still scores **105**, whereas pushing it into a narrow vertical hole fails every time and even fooled my placement check into skipping the classical retry. Adding a height guard caught **3/3** high bolt grasps on seating a bolt and nut (`bolt_and_nut_to_fixture`) and set them back down for a classical regrasp. That single check lifted the Hybrid B score from **63.93 to 71.80**.
+
+<figure>
+  <video
+    src="/media/flux-ik/hybrid-pivot-guard.mp4"
+    poster="/media/flux-ik/hybrid-pivot-guard.jpg"
+    autoplay
+    muted
+    loop
+    playsinline
+    preload="none"
+    width="1280"
+    height="720"
+    class="w-full rounded-xl"
+    aria-label="The pivot guard rejects a high bolt grasp and the classical controller regrasps"
+  ></video>
+  <figcaption>Hybrid B with the pivot guard (score 77.1). FLUX pinches the bolt too high, the guard sets it down, and the classical controller regrasps and seats both parts.</figcaption>
+</figure>
+
+### 2. Off-centre grasps pinch hex nuts at a tilt
+
+Pointed at a hex nut on the fixture (`bolt_and_nut_to_fixture`) or the two-nut unseen practice task (`test_two_nuts_to_pockets`), FLUX managed **0/16** flat grasps. Descending roughly **1 cm** off-centre meant the pads either closed on air or pinched a corner at a tilt.
+
+My hand-off width check was too loose and let **2** tilted nuts pass into the placement phase, where both jammed against the rim of the hex pocket.
+
+<figure>
+  <video
+    src="/media/flux-ik/hybrid-nut-failure.mp4"
+    poster="/media/flux-ik/hybrid-nut-failure.jpg"
+    autoplay
+    muted
+    loop
+    playsinline
+    preload="none"
+    width="1280"
+    height="720"
+    class="w-full rounded-xl"
+    aria-label="FLUX pinches a nut tilted and the classical insertion jams"
+  ></video>
+  <figcaption>Hybrid B failure on the fixture task (score 9.5). The classical controller seats the bolt first, then FLUX pinches the hex nut tilted and the pocket insertion jams.</figcaption>
+</figure>
+
+### 3. Slow timeouts starve the classical fallback
+
+Every hybrid configuration beat FLUX alone only because the classical fallback rescued failed grasps, and none beat classical alone because waiting on FLUX burned half the episode. On failed grasps, FLUX consumed up to **36 seconds** of the compute budget before returning an empty gripper (worsened when sharing one GPU across two evaluation jobs roughly doubled per-chunk latency).
+
+On seating two nuts into hex pockets (`test_two_nuts_to_pockets`), losing those steps upfront doubled median episode length and halved completion from **8/8 to 4/8**. Because the timeout was a fixed cap with no progress check, the controller waited out the full budget on **22 of 24** secret-task attempts for a grasp that was never coming.
+
+### 4. Every hard collision came from the learned grasp phase
+
+Even with workspace bounds, speed caps and a table-height floor gating every FLUX command, every contact over **150 N** in Hybrid B occurred during the FLUX grasp phase, peaking at **713 N** on `hidden_4`. Hybrid B also triggered **2** protective stops, whereas my classical controller alone stayed under **56 N** across the public and unseen practice tasks with zero protective stops.
+
+<ChartBars
+  title="Peak contact force"
+  caption="newtons, lower is better · every contact above 150 N happened while FLUX was grasping"
+  labelWidth={22}
+  bars={[
+    { label: 'FLUX grasp: bolt into tray', value: 208, display: '208 N', emphasis: true },
+    { label: 'FLUX grasp: bigger bolt', value: 284, display: '284 N', emphasis: true },
+    { label: 'FLUX grasp: hidden_2', value: 355, display: '355 N', emphasis: true },
+    { label: 'FLUX grasp: hidden_4', value: 713, display: '713 N', emphasis: true },
+    { label: 'Classical alone (worst)', value: 56, display: '56 N' },
+  ]}
+/>
+
+## What I would change with another week
+
+Three changes would fix most of what broke in Hybrid B:
+
+1. **Measure the held part in the fingers and add a regrasp.** A classical placement controller cannot hit a **±1.5 mm** clearance from a pre-grasp guess. Measuring in-gripper part angle and offset from the wrist and side views right after lift, and sending head-down bolts or corner-pinched nuts to a quick set-down-and-regrasp, would give the placement phase real geometry instead of a blind push.
+2. **Supervise grasp height directly, or flip the hybrid order.** Standard action-chunk loss weights trajectory shape evenly rather than punishing a height error on the exact frame the jaws close, while 32× image compression blurs away the gap to the tabletop. Weighting jaw-close height on high-resolution wrist crops would address both. Better still, I could flip the hybrid as in [ResiP](https://arxiv.org/abs/2407.16677) and [PoseInsert](https://arxiv.org/abs/2505.09424): let classical IK handle fast global transport, and run a lightweight wrist-crop policy (`< 5 ms` per step) only inside the last **2–3 cm** contact funnel.
+3. **Distil inference and fail fast.** At roughly **425 ms** per chunk, a failed FLUX grasp burns half the episode before the fallback moves. Black Forest Labs' report shows 1-step distillation cuts latency roughly **6×** for a small benchmark drop, and even without distillation, aborting early as soon as the gripper stops descending or closes on air would preserve the compute budget for the classical retry.
+
+---
+
+### Artifacts, scope & licence notes
+
+- Scope and honesty: Weekend hackathon experiment evaluated in the Reality Check MuJoCo simulator. Nothing ran on a physical UR12e; the 90 real UR12e teleop episodes were strictly training and calibration data. Ideas from [SOLVE](https://arxiv.org/abs/2611.34750), [cuRobo](https://arxiv.org/abs/2310.17274), [Coarse-to-Fine IL](https://arxiv.org/abs/2105.06411), [ResiP](https://arxiv.org/abs/2407.16677) and [PoseInsert](https://arxiv.org/abs/2505.09424) were engineering inspiration for my state machines, collision checks and diagnostics, not reproduced.
+- Public weights and data:
+  - Post-trained UR12e FLUX 3 Action checkpoint (second, bigger training run, 5,500 updates EMA): [`w3joe/flux3-action-ur12e-rc`](https://huggingface.co/w3joe/flux3-action-ur12e-rc)
+  - Real UR12e teleoperation dataset (90 episodes): [`w3joe/reality-check-dataset`](https://huggingface.co/datasets/w3joe/reality-check-dataset)
+  - Public-task simulation expert demonstrations: [`w3joe/rc-public-sim-episodes`](https://huggingface.co/datasets/w3joe/rc-public-sim-episodes)
+  - Base model and inference code by Black Forest Labs: [`black-forest-labs/flux-3-action-base`](https://huggingface.co/black-forest-labs/flux-3-action-base) and [`black-forest-labs/flux-action`](https://github.com/black-forest-labs/flux-action) (Apache-2.0 code)
+  - Hybrid A code and weights: [`w3joe/rc-flux-droid-policy`](https://github.com/w3joe/rc-flux-droid-policy) and [`w3joe/rc-flux-droid-lora-ema`](https://huggingface.co/w3joe/rc-flux-droid-lora-ema)
+- Licence disclaimer: [`w3joe/flux3-action-ur12e-rc`](https://huggingface.co/w3joe/flux3-action-ur12e-rc) is an unofficial community fine-tune distributed under the FLUX Kommunity License v1.0 (non-commercial use only). It is not affiliated with, endorsed, approved or validated by Black Forest Labs.

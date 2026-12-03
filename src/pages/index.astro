@@ -1,9 +1,9 @@
 ---
 import ExperienceSection from '@/components/experience-section.astro'
-import HomeHackathons from '@/components/home-hackathons.astro'
 import HomeIntro from '@/components/home-intro.astro'
 import HomeProjects from '@/components/home-projects.astro'
 import HomeResearch from '@/components/home-research.astro'
+import HomeVideo from '@/components/home-video.astro'
 import HomeWriting from '@/components/home-writing.astro'
 import PageHead from '@/components/page-head.astro'
 import Layout from '@/layouts/layout.astro'
@@ -27,9 +27,18 @@ const posts = await getAllPosts()
   />
 
   <HomeIntro />
+  <HomeVideo
+    src="/media/dlsj/sim_replay.mp4"
+    poster="/media/dlsj/sim_replay.jpg"
+    width={1280}
+    height={640}
+    caption="DLSJ robot arm · Junction 2026 · simulation replay"
+    href="/blog/intel-physical-ai-junction/"
+  />
+
   <ExperienceSection />
   <HomeProjects projects={projects} />
-  <HomeWriting posts={posts.slice(0, 3)} />
-  <HomeHackathons />
+  {/* The home page is the blog index: every post is listed here. */}
+  <HomeWriting posts={posts} />
   <HomeResearch publications={publications} />
 </Layout>

@@ -6,13 +6,20 @@
  */
 interface Props {
   open?: boolean
+  /** Rows sharing a name form an exclusive accordion: opening one closes the rest. */
+  name?: string
   class?: string
 }
 
-const { open = false, class: className } = Astro.props
+const { open = false, name, class: className } = Astro.props
 ---
 
-<details class:list={['group', className]} open={open}>
+<details
+  class:list={['group', className]}
+  open={open}
+  name={name}
+  data-disclosure
+>
   <summary
     class="focus-visible:ring-ring focus-visible:ring-offset-background flex cursor-pointer list-none items-start gap-4 rounded-md py-3 outline-none focus-visible:ring-2 focus-visible:ring-offset-4"
   >
@@ -34,8 +41,10 @@ const { open = false, class: className } = Astro.props
     </svg>
   </summary>
 
-  <div class="border-border ms-2 border-s ps-6 pb-5">
-    <slot />
+  <div data-disclosure-body class="overflow-hidden">
+    <div class="border-border ms-2 border-s ps-6 pb-5">
+      <slot />
+    </div>
   </div>
 </details>
 
@@ -44,3 +53,95 @@ const { open = false, class: className } = Astro.props
     display: none;
   }
 </style>
+
+<script>
+  /**
+   * Native <details> shows and hides its body instantly, so animate the body's
+   * height by hand: slide down on open, slide up on close. Without JS the rows
+   * still work, just without motion.
+   */
+  const DURATION = 320
+  const EASING = 'cubic-bezier(0.16, 1, 0.3, 1)'
+  const running = new WeakMap<HTMLElement, Animation>()
+
+  const reducedMotion = () =>
+    matchMedia('(prefers-reduced-motion: reduce)').matches
+
+  function slide(details: HTMLDetailsElement, opening: boolean) {
+    const body = details.querySelector<HTMLElement>('[data-disclosure-body]')
+    if (!body) {
+      details.open = opening
+      return
+    }
+
+    details.dataset.disclosureState = opening ? 'open' : 'closed'
+
+    // Start from wherever an interrupted animation left off. A closed row's
+    // body still reports its laid-out height, so treat it as 0.
+    const from = details.open ? body.getBoundingClientRect().height : 0
+    running.get(body)?.cancel()
+
+    if (opening) details.open = true
+    if (reducedMotion()) {
+      details.open = opening
+      return
+    }
+
+    const to = opening ? body.scrollHeight : 0
+    const animation = body.animate(
+      [{ height: `${from}px` }, { height: `${to}px` }],
+      { duration: DURATION, easing: EASING },
+    )
+    running.set(body, animation)
+    animation.onfinish = () => {
+      running.delete(body)
+      if (!opening) details.open = false
+    }
+  }
+
+  function setup() {
+    document
+      .querySelectorAll<HTMLDetailsElement>('details[data-disclosure]')
+      .forEach((details) => {
+        if (details.dataset.disclosureReady) return
+        details.dataset.disclosureReady = 'true'
+        details.dataset.disclosureState = details.open ? 'open' : 'closed'
+
+        // Take over the one-open-at-a-time grouping from the native `name`
+        // attribute, which would snap the other row shut with no animation.
+        const group = details.getAttribute('name')
+        if (group) {
+          details.dataset.disclosureGroup = group
+          details.removeAttribute('name')
+        }
+
+        details.querySelector('summary')?.addEventListener('click', (event) => {
+          event.preventDefault()
+          // Mid-slide, `open` stays true while closing, so toggle on where the
+          // row is heading rather than where it is.
+          const opening = details.dataset.disclosureState !== 'open'
+          if (!opening) {
+            slide(details, false)
+            return
+          }
+
+          if (group) {
+            document
+              .querySelectorAll<HTMLDetailsElement>(
+                `details[data-disclosure-group="${CSS.escape(group)}"]`,
+              )
+              .forEach((other) => {
+                if (
+                  other !== details &&
+                  other.dataset.disclosureState === 'open'
+                )
+                  slide(other, false)
+              })
+          }
+          slide(details, true)
+        })
+      })
+  }
+
+  document.addEventListener('astro:page-load', setup)
+</script>

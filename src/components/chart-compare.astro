@@ -1,0 +1,104 @@
+---
+/**
+ * Grouped horizontal bars: one row per task, one bar per approach. The series
+ * the chart is about takes the accent; the others recede to two grays. Every
+ * bar is direct-labelled, so nothing depends on hover.
+ */
+interface Series {
+  name: string
+  /** Accent fill for the series the chart is about. */
+  emphasis?: boolean
+}
+
+interface Row {
+  label: string
+  /** One value per series, in series order. `null` = not run. */
+  values: (number | null)[]
+  /** Optional printed labels, same order. Defaults to the values. */
+  display?: (string | null)[]
+}
+
+interface Props {
+  title: string
+  caption?: string
+  series: Series[]
+  rows: Row[]
+  max?: number
+  labelWidth?: number
+}
+
+const { title, caption, series, rows, max, labelWidth = 16 } = Astro.props
+const ceiling =
+  max ?? Math.max(...rows.flatMap((r) => r.values.map((v) => v ?? 0)))
+
+let grayIndex = 0
+const fills = series.map((s) =>
+  s.emphasis
+    ? 'var(--accent)'
+    : grayIndex++ === 0
+      ? 'oklch(from var(--foreground) l c h / 0.45)'
+      : 'oklch(from var(--foreground) l c h / 0.18)',
+)
+---
+
+<figure class="not-prose my-8">
+  <figcaption class="mb-1">
+    <span class="text-foreground block text-sm font-semibold">{title}</span>
+    {
+      caption && (
+        <span class="text-muted-foreground/70 font-label mt-0.5 block text-xs">
+          {caption}
+        </span>
+      )
+    }
+  </figcaption>
+
+  <ul class="font-label mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+    {
+      series.map((s, i) => (
+        <li class="text-muted-foreground inline-flex items-center gap-1.5">
+          <span
+            class="inline-block size-2.5 rounded-[3px]"
+            style={`background:${fills[i]}`}
+          />
+          {s.name}
+        </li>
+      ))
+    }
+  </ul>
+
+  <div class="mt-4 flex flex-col gap-4">
+    {
+      rows.map((row) => (
+        <div class="flex items-start gap-3">
+          <span
+            class="text-muted-foreground font-label shrink-0 pt-px text-right text-xs leading-tight"
+            style={`width:${labelWidth}ch`}
+          >
+            {row.label}
+          </span>
+          <span class="flex min-w-0 flex-1 flex-col gap-1">
+            {row.values.map((value, i) => (
+              <span class="flex items-center gap-2">
+                <span
+                  class="h-2 rounded-r-[3px]"
+                  style={`width:${value == null ? 0 : Math.max((value / ceiling) * 100, 0.6)}%;background:${fills[i]}`}
+                />
+                <span
+                  class:list={[
+                    'font-label shrink-0 text-[0.6875rem] leading-none tabular-nums',
+                    series[i].emphasis
+                      ? 'text-foreground'
+                      : 'text-muted-foreground/70',
+                  ]}
+                >
+                  {row.display?.[i] ?? (value == null ? 'not run' : value)}
+                </span>
+              </span>
+            ))}
+          </span>
+        </div>
+      ))
+    }
+  </div>
+</figure>

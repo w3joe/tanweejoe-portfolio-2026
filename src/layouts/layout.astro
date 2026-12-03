@@ -1,7 +1,8 @@
 ---
-// IBM Plex: one superfamily for the whole site. Subsetted by unicode-range, so
-// only the latin files are fetched.
-import '@fontsource-variable/ibm-plex-sans/wght.css'
+// Hanken Grotesk for body and headings, Space Grotesk for the small UI labels,
+// IBM Plex Mono for code only.
+import '@fontsource-variable/hanken-grotesk/wght.css'
+import '@fontsource-variable/space-grotesk/wght.css'
 import '@fontsource/ibm-plex-mono/latin-400.css'
 import '@fontsource/ibm-plex-mono/latin-500.css'
 
@@ -12,6 +13,7 @@ import Footer from '@/components/footer.astro'
 import FooterMark from '@/components/footer-mark.astro'
 import Head from '@/components/head.astro'
 import Header from '@/components/header.astro'
+import SocialRail from '@/components/social-rail.astro'
 import { SITE } from '@/consts'
 import { cn } from '@/lib/utils'
 
@@ -25,14 +27,21 @@ interface Props {
    * long article rather than a set of sections.
    */
   stagger?: boolean
+  /** Widen the header to the max-w-3xl column that posts and index pages use. */
+  wide?: boolean
 }
 
-const { class: className, home = false, stagger = home } = Astro.props
+const {
+  class: className,
+  home = false,
+  stagger = home,
+  wide = false,
+} = Astro.props
 ---
 
 <!doctype html>
 <html
-  class="bg-background text-foreground antialiased scheme-dark"
+  class="bg-background text-foreground antialiased"
   lang={SITE.locale}
   data-theme="dark"
 >
@@ -49,18 +58,24 @@ const { class: className, home = false, stagger = home } = Astro.props
   <body class="flex h-fit min-h-screen flex-col overflow-x-hidden font-sans">
     {
       !home && (
-        <header class="sticky top-0 z-50 divide-y backdrop-blur-sm xl:divide-none">
-          <Header />
-          <slot name="table-of-contents" />
+        <header class="sticky top-0 z-50">
+          <Header wide={wide}>
+            <slot name="table-of-contents" />
+          </Header>
         </header>
       )
     }
+    {home && <SocialRail />}
     <main
       transition:animate="fade"
       data-stagger={stagger ? '' : undefined}
       class={cn(
         'mx-auto flex w-full grow flex-col px-4',
-        home ? 'max-w-2xl gap-14 pt-20 sm:pt-28' : 'max-w-2xl gap-y-10 pt-12',
+        home
+          ? // One column. On desktop the intro and video run wide; the
+            // sections after them keep the original narrow reading column.
+            'max-w-2xl gap-14 pt-20 sm:pt-28 lg:max-w-5xl lg:px-10 lg:pt-28 lg:[&>section~section]:mx-auto lg:[&>section~section]:w-full lg:[&>section~section]:max-w-[40rem]'
+          : 'max-w-2xl gap-y-10 pt-12',
         className,
       )}
     >

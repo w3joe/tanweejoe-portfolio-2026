@@ -46,7 +46,7 @@ const fmt = (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(2)}`
     <span class="text-foreground block text-sm font-semibold">{title}</span>
     {
       caption && (
-        <span class="text-muted-foreground/70 mt-0.5 block font-mono text-xs">
+        <span class="text-muted-foreground/70 font-label mt-0.5 block text-xs">
           {caption}
         </span>
       )
@@ -62,7 +62,7 @@ const fmt = (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(2)}`
         return (
           <div class="flex items-center gap-3">
             <span
-              class="text-muted-foreground shrink-0 text-right font-mono text-xs"
+              class="text-muted-foreground font-label shrink-0 text-right text-xs"
               style={`width:${labelWidth}ch`}
             >
               {d.label}
@@ -96,7 +96,7 @@ const fmt = (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(2)}`
 
             <span
               class:list={[
-                'w-[7ch] shrink-0 text-right font-mono text-xs tabular-nums',
+                'font-label w-[7ch] shrink-0 text-right text-xs tabular-nums',
                 clearsZero ? 'text-foreground' : 'text-muted-foreground/70',
               ]}
             >
@@ -110,12 +110,12 @@ const fmt = (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(2)}`
 
   {/* axis */}
   <div class="mt-1 flex items-center gap-3">
-    <span class="shrink-0" style={`width:${labelWidth}ch`} />
+    <span class="shrink-0" style={`width:${labelWidth}ch`}></span>
     <span class="relative h-4 min-w-0 flex-1">
       {
         ticks.map((t) => (
           <span
-            class="text-muted-foreground/50 absolute font-mono text-[10px] tabular-nums"
+            class="text-muted-foreground/50 font-label absolute text-[10px] tabular-nums"
             style={`left:${pos(t)}%;transform:translateX(-50%)`}
           >
             {t === 0 ? '0' : `${fmt(t)}${unit}`}
@@ -123,6 +123,6 @@ const fmt = (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(2)}`
         ))
       }
     </span>
-    <span class="w-[7ch] shrink-0" />
+    <span class="w-[7ch] shrink-0"></span>
   </div>
 </figure>

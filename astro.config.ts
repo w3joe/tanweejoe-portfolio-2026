@@ -21,6 +21,10 @@ import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig({
   site: 'https://tanweejoe.com',
+  // There's no standalone blog index: posts are listed on the home page.
+  redirects: {
+    '/blog': '/#blog',
+  },
   integrations: [mdx(), react(), sitemap(), icon()],
   vite: {
     plugins: [tailwindcss()],

@@ -1,6 +1,8 @@
 ---
-import HomeProjectTile from '@/components/home-project-tile.astro'
+import DisclosureRow from '@/components/disclosure-row.astro'
 import SectionHeading from '@/components/section-heading.astro'
+import { latestPodium } from '@/lib/data-utils'
+import { formatEntryDate } from '@/lib/utils'
 import type { CollectionEntry } from 'astro:content'
 
 interface Props {
@@ -9,74 +11,165 @@ interface Props {
 
 const { projects } = Astro.props
 
-/** Show a restrained first screenful; the rest is one click away, in place. */
-const VISIBLE = 4
-const featured = projects.slice(0, VISIBLE)
-const rest = projects.slice(VISIBLE)
+const MEDALS = {
+  1: { emoji: '🥇', label: '1st place' },
+  2: { emoji: '🥈', label: '2nd place' },
+  3: { emoji: '🥉', label: '3rd place' },
+} as const
+
+const podiums = projects.flatMap((project) =>
+  (project.data.awards ?? []).filter((award) => award.place),
+)
+const tally = ([1, 2, 3] as const)
+  .map((place) => ({
+    ...MEDALS[place],
+    count: podiums.filter((award) => award.place === place).length,
+  }))
+  .filter((medal) => medal.count > 0)
 ---
 
-<section aria-labelledby="projects-heading" class="flex flex-col gap-5">
-  <SectionHeading id="projects-heading" title="Projects" />
-
-  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-    {featured.map((project) => <HomeProjectTile project={project} />)}
-  </div>
-
-  {
-    rest.length > 0 && (
-      <details class="group/all">
-        <summary class="focus-visible:ring-ring focus-visible:ring-offset-background text-muted-foreground hover:text-accent mx-auto flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-md px-2 py-1 text-sm underline-offset-4 transition-colors outline-none hover:underline focus-visible:ring-2 focus-visible:ring-offset-2">
-          <span class="group-open/all:hidden">view all projects</span>
-          <span class="hidden group-open/all:inline">show fewer</span>
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.75"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            class="size-4 transition-transform duration-[var(--dur-micro)] group-open/all:rotate-180 motion-reduce:transition-none"
-            aria-hidden="true"
-          >
-            <path d="M12 5v14" />
-            <path d="m19 12-7 7-7-7" />
-          </svg>
-        </summary>
-
-        <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {rest.map((project) => (
-            <HomeProjectTile project={project} />
+<section
+  id="projects"
+  aria-labelledby="projects-heading"
+  class="flex scroll-mt-8 flex-col gap-5 lg:scroll-mt-24"
+>
+  <SectionHeading id="projects-heading" title="Projects">
+    {
+      tally.length > 0 && (
+        <span class="text-muted-foreground font-label flex shrink-0 items-center gap-3 text-xs tabular-nums">
+          {tally.map((medal) => (
+            <span>
+              <span aria-hidden="true">{medal.emoji}</span>
+              <span class="sr-only">{medal.label}:</span> ×{medal.count}
+            </span>
           ))}
-        </div>
-      </details>
-    )
-  }
+        </span>
+      )
+    }
+  </SectionHeading>
+
+  <ul class="flex flex-col">
+    {
+      projects.map((project) => {
+        const { name, description, tags, link, writeup, awards, startDate } =
+          project.data
+        const win = latestPodium(project)
+        const medal = win?.place ? MEDALS[win.place] : undefined
+        // A win dates the row by when it was won; otherwise by when it began.
+        const date = win?.date ?? startDate
+        const sortedAwards = [...(awards ?? [])].sort(
+          (a, b) => b.date.getTime() - a.date.getTime(),
+        )
+        return (
+          <li>
+            <DisclosureRow>
+              <Fragment slot="summary">
+                {/* Fixed-width medal column, so names line up whether or not
+                    the project placed. */}
+                <span
+                  class="flex w-6 shrink-0 justify-center text-lg leading-6"
+                  aria-hidden="true"
+                >
+                  {medal?.emoji}
+                </span>
+                <span class="min-w-0 flex-1 leading-6 font-semibold text-pretty">
+                  {medal && <span class="sr-only">{medal.label}: </span>}
+                  {name}
+                </span>
+                {date && (
+                  <span class="text-muted-foreground font-label shrink-0 text-xs leading-6 whitespace-nowrap tabular-nums">
+                    {formatEntryDate(date)}
+                  </span>
+                )}
+              </Fragment>
+
+              <div class="flex flex-col gap-3">
+                {sortedAwards.length > 0 && (
+                  <ul class="font-label flex flex-col gap-1 text-xs">
+                    {sortedAwards.map((award) => {
+                      const placed = award.place
+                        ? MEDALS[award.place]
+                        : undefined
+                      return (
+                        <li class="text-muted-foreground flex items-baseline gap-2">
+                          <span class="w-4 shrink-0" aria-hidden="true">
+                            {placed?.emoji}
+                          </span>
+                          <span>
+                            {placed && (
+                              <span class="text-accent">
+                                {placed.label}
+                                {' · '}
+                              </span>
+                            )}
+                            {award.event}
+                          </span>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+
+                <p class="text-muted-foreground text-sm leading-relaxed">
+                  {description}
+                </p>
+
+                {tags.length > 0 && (
+                  <p class="text-muted-foreground/70 font-label text-xs">
+                    {tags.join(' · ')}
+                  </p>
+                )}
+
+                {(link || writeup) && (
+                  <p class="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+                    {link && (
+                      <a
+                        href={link}
+                        class="text-foreground hover:text-accent link-draw pb-0.5 transition-colors"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-posthog-project-name={name}
+                        data-posthog-project-link={link}
+                      >
+                        {link.includes('github.com')
+                          ? 'View the repo'
+                          : 'Visit the project'}
+                      </a>
+                    )}
+                    {writeup && (
+                      <a
+                        href={writeup}
+                        class="text-foreground hover:text-accent link-draw pb-0.5 transition-colors"
+                      >
+                        Read the write-up
+                      </a>
+                    )}
+                  </p>
+                )}
+              </div>
+            </DisclosureRow>
+          </li>
+        )
+      })
+    }
+  </ul>
 </section>
 
-<style>
-  summary::-webkit-details-marker {
-    display: none;
-  }
-</style>
-
 <script>
-  function setupProjectCards() {
+  function setupProjectLinks() {
     document
       .querySelectorAll<HTMLAnchorElement>('a[data-posthog-project-name]')
-      .forEach((card) => {
-        card.removeEventListener('click', (card as any).__posthogClick)
-        ;(card as any).__posthogClick = () => {
+      .forEach((link) => {
+        link.removeEventListener('click', (link as any).__posthogClick)
+        ;(link as any).__posthogClick = () => {
           window.posthog?.capture('project_link_clicked', {
-            project_name: card.dataset.posthogProjectName,
-            project_link: card.dataset.posthogProjectLink,
+            project_name: link.dataset.posthogProjectName,
+            project_link: link.dataset.posthogProjectLink,
           })
         }
-        card.addEventListener('click', (card as any).__posthogClick)
+        link.addEventListener('click', (link as any).__posthogClick)
       })
   }
 
-  document.addEventListener('astro:page-load', setupProjectCards)
+  document.addEventListener('astro:page-load', setupProjectLinks)
 </script>

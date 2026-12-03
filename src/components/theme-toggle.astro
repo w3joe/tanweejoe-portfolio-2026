@@ -1,0 +1,98 @@
+---
+/**
+ * Light/dark switch. The choice is saved per browser; until one is made the
+ * page follows the OS (see the inline script in head.astro).
+ */
+interface Props {
+  class?: string
+}
+
+const { class: className } = Astro.props
+---
+
+<button
+  type="button"
+  data-theme-toggle
+  class:list={[
+    'text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex size-8 items-center justify-center rounded-md transition-colors duration-[var(--dur-micro)] outline-none focus-visible:ring-2',
+    className,
+  ]}
+  aria-label="Switch to light mode"
+  title="Switch to light mode"
+>
+  {/* Sun shows in dark mode (click for light); moon in light mode. */}
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.75"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    class="theme-icon-sun size-4"
+    aria-hidden="true"
+  >
+    <circle cx="12" cy="12" r="4"></circle>
+    <path
+      d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"
+    ></path>
+  </svg>
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.75"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    class="theme-icon-moon size-4"
+    aria-hidden="true"
+  >
+    <path
+      d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"
+    ></path>
+  </svg>
+</button>
+
+<style>
+  :global([data-theme='light']) .theme-icon-sun,
+  :global([data-theme='dark']) .theme-icon-moon {
+    display: none;
+  }
+</style>
+
+<script>
+  function syncLabels() {
+    const next =
+      document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'
+    document
+      .querySelectorAll<HTMLButtonElement>('[data-theme-toggle]')
+      .forEach((button) => {
+        button.setAttribute('aria-label', `Switch to ${next} mode`)
+        button.title = `Switch to ${next} mode`
+      })
+  }
+
+  function setupThemeToggle() {
+    syncLabels()
+    document
+      .querySelectorAll<HTMLButtonElement>('[data-theme-toggle]')
+      .forEach((button) => {
+        if (button.dataset.themeReady) return
+        button.dataset.themeReady = 'true'
+        button.addEventListener('click', () => {
+          const next =
+            document.documentElement.dataset.theme === 'light'
+              ? 'dark'
+              : 'light'
+          document.documentElement.dataset.theme = next
+          try {
+            localStorage.setItem('theme', next)
+          } catch {}
+          syncLabels()
+        })
+      })
+  }
+
+  document.addEventListener('astro:page-load', setupThemeToggle)
+</script>

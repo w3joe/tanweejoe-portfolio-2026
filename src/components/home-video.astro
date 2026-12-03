@@ -1,0 +1,94 @@
+---
+/**
+ * Full-width looping clip under the intro, in the style of a product site: the
+ * poster paints immediately, the video only loads and plays while it's on
+ * screen, and there are no controls, so it reads as a moving image. Visitors
+ * who prefer reduced motion get the poster and a play button instead.
+ */
+interface Props {
+  src: string
+  poster: string
+  width: number
+  height: number
+  /** Short line under the frame. */
+  caption?: string
+  /** Where the caption links, e.g. the write-up. */
+  href?: string
+}
+
+const { src, poster, width, height, caption, href } = Astro.props
+---
+
+<figure class="flex flex-col gap-3">
+  <div
+    class="bg-muted ring-border relative overflow-hidden rounded-2xl ring-1"
+    style={`aspect-ratio: ${width} / ${height}`}
+  >
+    <video
+      data-home-video
+      class="size-full object-cover"
+      src={src}
+      poster={poster}
+      width={width}
+      height={height}
+      muted
+      loop
+      playsinline
+      preload="none"
+      disablepictureinpicture
+      aria-hidden="true"
+      tabindex="-1"></video>
+  </div>
+
+  {
+    caption && (
+      <figcaption class="text-muted-foreground font-label flex items-center justify-between gap-4 text-xs">
+        {href ? (
+          <a href={href} class="hover:text-accent transition-colors">
+            {caption}
+          </a>
+        ) : (
+          <span>{caption}</span>
+        )}
+      </figcaption>
+    )
+  }
+</figure>
+
+<script>
+  function setupHomeVideos() {
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+    document
+      .querySelectorAll<HTMLVideoElement>('video[data-home-video]')
+      .forEach((video) => {
+        if (video.dataset.ready) return
+        video.dataset.ready = 'true'
+
+        if (reduced) {
+          video.controls = true
+          return
+        }
+
+        // Play only while visible: saves bandwidth and battery, and the clip
+        // starts from the poster frame each time it scrolls into view.
+        const observer = new IntersectionObserver(
+          ([entry]) => {
+            if (entry.isIntersecting) {
+              video.play().catch(() => {})
+            } else {
+              video.pause()
+            }
+          },
+          { threshold: 0.25 },
+        )
+        observer.observe(video)
+        document.addEventListener(
+          'astro:before-swap',
+          () => observer.disconnect(),
+          { once: true },
+        )
+      })
+  }
+
+  document.addEventListener('astro:page-load', setupHomeVideos)
+</script>

@@ -1,62 +1,32 @@
 ---
+import ThemeToggle from '@/components/theme-toggle.astro'
+import { SOCIALS as socials } from '@/data/socials'
 import { Icon } from 'astro-icon/components'
-
-const socials = [
-  {
-    href: 'https://github.com/w3joe',
-    label: 'w3joe',
-    title: 'GitHub',
-    icon: 'simple-icons:github',
-    external: true,
-  },
-  {
-    href: 'https://www.linkedin.com/in/tanweejoe',
-    label: 'in/tanweejoe',
-    title: 'LinkedIn',
-    icon: 'simple-icons:linkedin',
-    external: true,
-  },
-  {
-    href: 'mailto:tanweejoe@gmail.com',
-    label: 'tanweejoe@gmail.com',
-    title: 'Email',
-    icon: 'simple-icons:gmail',
-    external: false,
-  },
-  {
-    href: 'https://huggingface.co/w3joe',
-    label: 'w3joe',
-    title: 'Hugging Face',
-    icon: 'simple-icons:huggingface',
-    external: true,
-  },
-  {
-    href: 'https://scholar.google.com/citations?user=VRQuj7sAAAAJ&hl=en',
-    label: 'tanweejoe',
-    title: 'Google Scholar',
-    icon: 'simple-icons:googlescholar',
-    external: true,
-  },
-]
 ---
 
-<section aria-label="Introduction" class="flex flex-col gap-7">
+<section aria-label="Introduction" class="flex flex-col gap-7 lg:gap-8">
   <div class="flex items-start gap-5">
     <img
       src="/avatar.jpg"
       alt=""
       width="336"
       height="336"
-      class="ring-border mt-1.5 size-16 shrink-0 rounded-full object-cover ring-1 sm:size-20"
+      class="ring-border mt-1.5 size-16 shrink-0 rounded-full object-cover ring-1 sm:size-20 lg:mt-1 lg:size-24"
     />
-    <div class="min-w-0">
-      <h1 class="text-4xl leading-[1.05] font-bold tracking-tight sm:text-5xl">
+    <div class="min-w-0 flex-1">
+      <h1
+        class="text-4xl leading-[1.05] font-bold tracking-tight sm:text-5xl lg:text-7xl"
+      >
         Tan Wee Joe
       </h1>
     </div>
+    {/* The home page has no site header, so the theme switch lives here. */}
+    <ThemeToggle class="-mt-1 -mr-2 shrink-0" />
   </div>
 
-  <p class="text-muted-foreground text-[1.0625rem] leading-relaxed text-pretty">
+  <p
+    class="text-muted-foreground max-w-3xl text-[1.0625rem] leading-relaxed text-pretty lg:text-xl lg:leading-relaxed"
+  >
     Penultimate-year Computer Science student at{' '}
     <a
       href="https://www.ucl.ac.uk"
@@ -75,7 +45,10 @@ const socials = [
     not allowed to fail.
   </p>
 
-  <ul class="flex flex-wrap items-center gap-x-5 gap-y-2.5 font-mono text-xs">
+  <ul
+    data-socials-anchor
+    class="font-label flex flex-wrap items-center gap-x-5 gap-y-2.5 text-xs"
+  >
     {
       socials.map((item) => (
         <li>

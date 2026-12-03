@@ -1,0 +1,84 @@
+---
+import { SOCIALS } from '@/data/socials'
+import { Icon } from 'astro-icon/components'
+
+/**
+ * Social links pinned in the left margin, faded in once the intro's socials
+ * row (marked data-socials-anchor) has scrolled off the top. Rendered outside
+ * <main> so the entrance animation's transform can't unpin it. md+ only: on
+ * phones there's no margin to put it in without covering the text.
+ */
+---
+
+<nav
+  aria-label="Social links"
+  data-socials-rail
+  inert
+  class="social-rail fixed top-1/2 left-4 z-40 hidden flex-col gap-1 md:flex"
+>
+  {
+    SOCIALS.map((item) => (
+      <a
+        href={item.href}
+        title={item.title}
+        aria-label={item.title}
+        class="text-muted-foreground hover:text-accent hover:bg-muted focus-visible:ring-ring flex size-8 items-center justify-center rounded-md transition-colors outline-none focus-visible:ring-2"
+        target={item.external ? '_blank' : undefined}
+        rel={item.external ? 'noopener noreferrer' : undefined}
+      >
+        <Icon name={item.icon} class="size-4" aria-hidden="true" />
+      </a>
+    ))
+  }
+</nav>
+
+<style>
+  .social-rail {
+    opacity: 0;
+    translate: -8px -50%;
+    pointer-events: none;
+    transition:
+      opacity var(--dur-micro) var(--ease-out-expo),
+      translate var(--dur-micro) var(--ease-out-expo);
+  }
+
+  .social-rail[data-visible] {
+    opacity: 1;
+    translate: 0 -50%;
+    pointer-events: auto;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .social-rail,
+    .social-rail[data-visible] {
+      translate: 0 -50%;
+      transition: opacity var(--dur-micro) linear;
+    }
+  }
+</style>
+
+<script>
+  function setupSocialRail() {
+    const anchor = document.querySelector('[data-socials-anchor]')
+    const rail = document.querySelector<HTMLElement>('[data-socials-rail]')
+    if (!anchor || !rail) return
+
+    const observer = new IntersectionObserver(([entry]) => {
+      // Only once the row has gone off the top, not before it's reached.
+      const show = !entry.isIntersecting && entry.boundingClientRect.top < 0
+      rail.toggleAttribute('data-visible', show)
+      // While hidden, keep it out of the tab order and accessibility tree.
+      rail.inert = !show
+    })
+    observer.observe(anchor)
+    document.addEventListener(
+      'astro:before-swap',
+      () => observer.disconnect(),
+      {
+        once: true,
+      },
+    )
+  }
+
+  document.addEventListener('astro:page-load', setupSocialRail)
+</script>
