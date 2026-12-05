@@ -10,7 +10,6 @@ import {
   getAdjacentPosts,
   getAllPostsAndSubposts,
   getCombinedReadingTime,
-  getParentPost,
   getPostReadingTime,
   getTOCSections,
   hasSubposts,
@@ -37,7 +36,6 @@ const authors = await parseAuthors(post.data.authors ?? [])
 
 const isCurrentSubpost = isSubpost(currentPostId)
 const navigation = await getAdjacentPosts(currentPostId)
-const parentPost = isCurrentSubpost ? await getParentPost(currentPostId) : null
 
 const hasChildPosts = await hasSubposts(currentPostId)
 const postReadingTime = await getPostReadingTime(currentPostId)
@@ -142,7 +140,7 @@ const tocSections = await getTOCSections(currentPostId)
       </div>
 
       {
-        post.data.image && (
+        post.data.image && !post.data.hideCover && (
           <Image
             src={post.data.image}
             alt={post.data.title}
@@ -152,12 +150,6 @@ const tocSections = await getTOCSections(currentPostId)
           />
         )
       }
-
-      <PostNavigation
-        newerPost={navigation.newer}
-        olderPost={navigation.older}
-        parentPost={isCurrentSubpost ? navigation.parent : undefined}
-      />
     </section>
 
     {
