@@ -11,9 +11,12 @@ export const SITE: Site = {
   postsPerPage: 3,
 }
 
+export const SITE_AUTHOR_ID = 'tan-wee-joe'
+export const WRITING_HREF = '/#blog'
+
 export const NAV_LINKS: SocialLink[] = [
   {
-    href: '/#blog',
+    href: WRITING_HREF,
     label: 'blog',
   },
 ]

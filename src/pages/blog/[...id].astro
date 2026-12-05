@@ -5,6 +5,7 @@ import PostNavigation from '@/components/post-navigation.astro'
 import TOCHeader from '@/components/toc-header.astro'
 import TOCSidebar from '@/components/toc-sidebar.astro'
 import { Button } from '@/components/ui/button'
+import { SITE_AUTHOR_ID, WRITING_HREF } from '@/consts'
 import Layout from '@/layouts/layout.astro'
 import {
   getAdjacentPosts,
@@ -87,7 +88,11 @@ const tocSections = await getTOCSections(currentPostId)
                     />
                     {author.isRegistered ? (
                       <Link
-                        href={`/authors/${author.id}`}
+                        href={
+                          author.id === SITE_AUTHOR_ID
+                            ? WRITING_HREF
+                            : `/authors/${author.id}`
+                        }
                         class="hover:text-accent transition-colors"
                       >
                         {author.name}

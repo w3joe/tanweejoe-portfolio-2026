@@ -18,12 +18,14 @@ import { pluginLineNumbers } from '@expressive-code/plugin-line-numbers'
 import type { ExpressiveCodeTheme } from 'rehype-expressive-code'
 
 import tailwindcss from '@tailwindcss/vite'
+import { SITE_AUTHOR_ID, WRITING_HREF } from './src/consts'
 
 export default defineConfig({
   site: 'https://tanweejoe.com',
-  // There's no standalone blog index: posts are listed on the home page.
+  // Keep old blog and personal author URLs pointing to Writing.
   redirects: {
-    '/blog': '/#blog',
+    '/blog': WRITING_HREF,
+    [`/authors/${SITE_AUTHOR_ID}`]: WRITING_HREF,
   },
   integrations: [mdx(), react(), sitemap(), icon()],
   vite: {

@@ -3,16 +3,19 @@ import AuthorCard from '@/components/author-card.astro'
 import Breadcrumbs from '@/components/breadcrumbs.astro'
 import EntryRow from '@/components/entry-row.astro'
 import PageHead from '@/components/page-head.astro'
+import { SITE_AUTHOR_ID } from '@/consts'
 import Layout from '@/layouts/layout.astro'
 import { getAllAuthors, getPostsByAuthor } from '@/lib/data-utils'
 import { formatEntryDate } from '@/lib/utils'
 
 export async function getStaticPaths() {
   const authors = await getAllAuthors()
-  return authors.map((author) => ({
-    params: { id: author.id },
-    props: { author },
-  }))
+  return authors
+    .filter((author) => author.id !== SITE_AUTHOR_ID)
+    .map((author) => ({
+      params: { id: author.id },
+      props: { author },
+    }))
 }
 
 const { author } = Astro.props
